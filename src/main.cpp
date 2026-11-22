@@ -436,7 +436,7 @@ int main(int argc, char *argv[])
     bool isTestRun = false;
     for (int i = 1; i < argc; ++i) {
         QString arg = QString::fromLocal8Bit(argv[i]);
-        if ((arg.contains("--test-") || arg.contains("--demo-")) && !arg.contains("--test-phase19")) {
+        if ((arg.contains("--test-") || arg.contains("--demo-")) && !arg.contains("--test-phase19") && !arg.contains("--test-phase32")) {
             isTestRun = true;
             break;
         }
@@ -1362,7 +1362,9 @@ int main(int argc, char *argv[])
                 bool railCollapsed = navRail->property("collapsed").toBool();
                 qreal expW = container->property("width").toReal();
                 qreal expH = container->property("height").toReal();
-                qreal expectedExpW = autoCollapseConfig ? (initW + 148.0) : initW;
+                // P32-T1 invariant: main layout width is strictly governed by manual rail intent,
+                // decoupled from temporary NowPlaying auto-collapse. Thus expectedExpW is always initW.
+                qreal expectedExpW = initW;
                 qDebug() << "[Test] Fully Expanded State - isFullyExpanded:" << expanded
                          << "isOpen:" << isOpen << "isAnimating:" << isAnim
                          << "y:" << currentY << "height:" << currentH
@@ -1390,7 +1392,7 @@ int main(int argc, char *argv[])
                          << "containerVisible (must be true):" << closingVisible
                          << "closingLayer (Zero-FBO must be false):" << closingLayer
                          << "geometry:" << closingW << "x" << closingH;
-                if (closingExpanded || !closingVisible || closingLayer || closingH != initH) {
+                if (closingExpanded || !closingVisible || closingLayer || closingH != initH || closingW != initW) {
                     passTimer = false;
                 }
 
@@ -3720,6 +3722,247 @@ int main(int argc, char *argv[])
                 qInfo() << "[Screenshot] Successfully grabbed window to:" << outPath << "size:" << img.size();
             }
             QCoreApplication::exit(0);
+        });
+    }
+
+    if (app.arguments().contains("--test-phase32")) {
+        qInfo() << "=== Testing Phase 32: Navigation Rail Decoupling, Viewport Width & Preference Persistence ===";
+        QTimer::singleShot(300, [&app, mainWindow]() {
+            bool pass = true;
+            if (!mainWindow) {
+                qWarning() << "[Test-Phase32] Main window is null!";
+                QCoreApplication::exit(1);
+                return;
+            }
+
+            QObject *container = mainWindow->findChild<QObject*>("viewContainer");
+            QObject *navRail = mainWindow->findChild<QObject*>("navRail");
+            QObject *np = mainWindow->findChild<QObject*>("nowPlayingView");
+            if (!container || !navRail || !np) {
+                qWarning() << "[Test-Phase32] Required QML objects not found! container:" << container
+                           << "navRail:" << navRail << "nowPlayingView:" << np;
+                QCoreApplication::exit(1);
+                return;
+            }
+
+            auto *cm = ConfigManager::instance();
+
+            // 1. Preference persistence across restart
+            qInfo() << "[Test-Phase32] 1. Testing manual folded preference persistence";
+            cm->setRailCollapsed(true);
+            QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+            bool savedValue = settings.value("Interface/RailCollapsed", false).toBool();
+            qInfo() << "[Test-Phase32] Set railCollapsed=true -> QSettings read:" << savedValue;
+            if (!savedValue) {
+                qWarning() << "[Test-Phase32] Failed to persist railCollapsed=true to config!";
+                pass = false;
+            }
+
+            cm->setRailCollapsed(false);
+            savedValue = settings.value("Interface/RailCollapsed", true).toBool();
+            qInfo() << "[Test-Phase32] Set railCollapsed=false -> QSettings read:" << savedValue;
+            if (savedValue) {
+                qWarning() << "[Test-Phase32] Failed to persist railCollapsed=false to config!";
+                pass = false;
+            }
+
+            struct GeometrySample {
+                QString label;
+                qreal winW;
+                qreal railW;
+                bool railCollapsed;
+                bool manualCollapsed;
+                bool autoCollapsed;
+                qreal containerW;
+                qreal containerX;
+                qreal containerRightBound;
+            };
+
+            auto sampleState = [mainWindow, container, navRail](const QString &label) -> GeometrySample {
+                GeometrySample s;
+                s.label = label;
+                s.winW = mainWindow->property("width").toReal();
+                s.railW = navRail->property("width").toReal();
+                s.railCollapsed = navRail->property("collapsed").toBool();
+                s.manualCollapsed = navRail->property("manualCollapsed").toBool();
+                s.autoCollapsed = navRail->property("autoCollapsed").toBool();
+                s.containerW = container->property("width").toReal();
+                s.containerX = s.railW;
+                s.containerRightBound = s.containerX + s.containerW;
+                return s;
+            };
+
+            auto logSample = [](const GeometrySample &s) {
+                qInfo().noquote() << QString("[Test-Phase32 Sample] %1 | winW: %2 | railW: %3 | collapsed: %4 | manual: %5 | auto: %6 | containerW: %7 | rightBound: %8")
+                    .arg(s.label, -32)
+                    .arg(s.winW, 4)
+                    .arg(s.railW, 3)
+                    .arg(s.railCollapsed ? "true " : "false")
+                    .arg(s.manualCollapsed ? "true " : "false")
+                    .arg(s.autoCollapsed ? "true " : "false")
+                    .arg(s.containerW, 5)
+                    .arg(s.containerRightBound, 5);
+            };
+
+            QList<int> testWidths = { 1200, 840 };
+            for (int tw : testWidths) {
+                mainWindow->setProperty("width", tw);
+                mainWindow->setProperty("height", tw == 1200 ? 800 : 600);
+                QCoreApplication::processEvents();
+
+                cm->setAutoCollapseRail(true);
+                for (bool manualFold : { false, true }) {
+                    cm->setRailCollapsed(manualFold);
+                    QCoreApplication::processEvents();
+                    QThread::msleep(350);
+                    QCoreApplication::processEvents();
+                    qreal expectedBaseW = tw - (manualFold ? 72.0 : 220.0);
+
+                    // A. Initial closed state
+                    mainWindow->setProperty("isNowPlayingOpen", false);
+                    QCoreApplication::processEvents();
+                    auto sInit = sampleState(QString("Win %1 | Man %2 | Init").arg(tw).arg(manualFold ? "Fold" : "Exp"));
+                    logSample(sInit);
+                    if (sInit.containerW != expectedBaseW) {
+                        qWarning() << "[Test-Phase32] Initial container width mismatch! Expected:" << expectedBaseW << "Got:" << sInit.containerW;
+                        pass = false;
+                    }
+                    if (sInit.containerRightBound > tw) {
+                        qWarning() << "[Test-Phase32] Initial container overflows window right edge! rightBound:" << sInit.containerRightBound << "winW:" << tw;
+                        pass = false;
+                    }
+
+                    // B. Open NowPlaying (trigger auto-collapse)
+                    mainWindow->setProperty("isNowPlayingOpen", true);
+                    QCoreApplication::processEvents();
+                    QThread::msleep(450); // wait for 380ms animation
+                    QCoreApplication::processEvents();
+
+                    auto sOpen = sampleState(QString("Win %1 | Man %2 | Open").arg(tw).arg(manualFold ? "Fold" : "Exp"));
+                    logSample(sOpen);
+                    // P32-T1 INVARIANT: container layout width must NOT change solely due to auto-collapse!
+                    if (sOpen.containerW != expectedBaseW) {
+                        qWarning() << "[Test-Phase32] Violation! Layout width changed during auto-collapse! Expected:" << expectedBaseW << "Got:" << sOpen.containerW;
+                        pass = false;
+                    }
+                    if (sOpen.containerRightBound > tw) {
+                        qWarning() << "[Test-Phase32] Open container overflows right edge! rightBound:" << sOpen.containerRightBound << "winW:" << tw;
+                        pass = false;
+                    }
+                    if (!manualFold && !sOpen.autoCollapsed) {
+                        qWarning() << "[Test-Phase32] Auto-collapse failed to activate!";
+                        pass = false;
+                    }
+
+                    // C. Test Main Page Recreation while temporarily collapsed
+                    mainWindow->setProperty("currentTab", "queue");
+                    QCoreApplication::processEvents();
+                    QObject *queueLoader = mainWindow->findChild<QObject*>("queueLoader");
+                    if (queueLoader) {
+                        qreal qW = queueLoader->property("width").toReal();
+                        if (qW > 0 && qW != expectedBaseW) {
+                            qWarning() << "[Test-Phase32] Recreated Queue page width does not match manual baseline! Expected:" << expectedBaseW << "Got:" << qW;
+                            pass = false;
+                        }
+                    }
+
+                    // D. Close NowPlaying (frame 0 check and settled check)
+                    mainWindow->setProperty("isNowPlayingOpen", false);
+                    QCoreApplication::processEvents();
+                    auto sCloseF0 = sampleState(QString("Win %1 | Man %2 | Close F0").arg(tw).arg(manualFold ? "Fold" : "Exp"));
+                    logSample(sCloseF0);
+                    if (sCloseF0.containerW != expectedBaseW) {
+                        qWarning() << "[Test-Phase32] Frame 0 closing width jump! Expected:" << expectedBaseW << "Got:" << sCloseF0.containerW;
+                        pass = false;
+                    }
+
+                    QThread::msleep(400); // wait for 320ms collapse
+                    QCoreApplication::processEvents();
+                    auto sSettled = sampleState(QString("Win %1 | Man %2 | Settled").arg(tw).arg(manualFold ? "Fold" : "Exp"));
+                    logSample(sSettled);
+                    if (sSettled.containerW != expectedBaseW) {
+                        qWarning() << "[Test-Phase32] Settled width mismatch! Expected:" << expectedBaseW << "Got:" << sSettled.containerW;
+                        pass = false;
+                    }
+                    if (sSettled.containerRightBound > tw) {
+                        qWarning() << "[Test-Phase32] Settled container overflows right edge! rightBound:" << sSettled.containerRightBound << "winW:" << tw;
+                        pass = false;
+                    }
+                    if (sSettled.manualCollapsed != manualFold) {
+                        qWarning() << "[Test-Phase32] Original manual preference not restored! Expected:" << manualFold << "Got:" << sSettled.manualCollapsed;
+                        pass = false;
+                    }
+                    if (sSettled.railCollapsed != manualFold) {
+                        qWarning() << "[Test-Phase32] Settled railCollapsed state mismatch! Expected:" << manualFold << "Got:" << sSettled.railCollapsed;
+                        pass = false;
+                    }
+
+                    // Verify Queue right-edge controls if loaded
+                    QObject *queueView = mainWindow->findChild<QObject*>("queueView");
+                    if (queueView) {
+                        qreal qvW = queueView->property("width").toReal();
+                        qInfo() << "[Test-Phase32] QueueView settled width:" << qvW << "(must equal" << expectedBaseW << ")";
+                        if (qvW != expectedBaseW) {
+                            qWarning() << "[Test-Phase32] QueueView width mismatch!";
+                            pass = false;
+                        }
+                    }
+                }
+
+                // E. Test with AutoCollapse OFF
+                cm->setAutoCollapseRail(false);
+                cm->setRailCollapsed(false);
+                mainWindow->setProperty("isNowPlayingOpen", false);
+                QCoreApplication::processEvents();
+                mainWindow->setProperty("isNowPlayingOpen", true);
+                QCoreApplication::processEvents();
+                QThread::msleep(400);
+                QCoreApplication::processEvents();
+                bool railDidCollapse = navRail->property("collapsed").toBool();
+                qInfo() << "[Test-Phase32] AutoCollapse OFF - NowPlaying open - railCollapsed:" << railDidCollapse;
+                if (railDidCollapse) {
+                    qWarning() << "[Test-Phase32] Rail collapsed when AutoCollapse config is false!";
+                    pass = false;
+                }
+                mainWindow->setProperty("isNowPlayingOpen", false);
+                QCoreApplication::processEvents();
+                QThread::msleep(350);
+                QCoreApplication::processEvents();
+                cm->setAutoCollapseRail(true);
+
+                // F. Rapid Reversals
+                mainWindow->setProperty("isNowPlayingOpen", true);
+                QCoreApplication::processEvents();
+                QThread::msleep(50);
+                mainWindow->setProperty("isNowPlayingOpen", false);
+                QCoreApplication::processEvents();
+                QThread::msleep(50);
+                mainWindow->setProperty("isNowPlayingOpen", true);
+                QCoreApplication::processEvents();
+                QThread::msleep(50);
+                mainWindow->setProperty("isNowPlayingOpen", false);
+                QCoreApplication::processEvents();
+                QThread::msleep(450);
+                QCoreApplication::processEvents();
+                auto sReversal = sampleState(QString("Win %1 | Rapid Reversals").arg(tw));
+                logSample(sReversal);
+                qreal expBase = tw - 220.0;
+                if (sReversal.containerW != expBase || sReversal.railCollapsed) {
+                    qWarning() << "[Test-Phase32] Rapid reversal settled state inconsistent! containerW:" << sReversal.containerW << "railCollapsed:" << sReversal.railCollapsed;
+                    pass = false;
+                }
+            }
+
+            // Restore defaults
+            mainWindow->setProperty("width", 1200);
+            mainWindow->setProperty("height", 800);
+            mainWindow->setProperty("currentTab", "home");
+            cm->setRailCollapsed(false);
+            cm->setAutoCollapseRail(true);
+            QCoreApplication::processEvents();
+
+            qInfo() << "=== Phase 32 Navigation Rail Decoupling Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
+            QCoreApplication::exit(pass ? 0 : 1);
         });
     }
 

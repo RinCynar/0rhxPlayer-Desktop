@@ -256,6 +256,7 @@ void ConfigManager::loadSettings()
     }
     m_showTrans = settings.value("Lyrics/ShowTrans", true).toBool();
     m_autoCollapseRail = settings.value("Interface/AutoCollapseRail", true).toBool();
+    m_railCollapsed = settings.value("Interface/RailCollapsed", false).toBool();
     m_reduceMotion = settings.value("Interface/ReduceMotion", false).toBool();
 
     // Audio Settings
@@ -520,6 +521,16 @@ void ConfigManager::setAutoCollapseRail(bool collapse)
         QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
         settings.setValue("Interface/AutoCollapseRail", m_autoCollapseRail);
         emit autoCollapseRailChanged(m_autoCollapseRail);
+    }
+}
+
+void ConfigManager::setRailCollapsed(bool collapsed)
+{
+    if (m_railCollapsed != collapsed) {
+        m_railCollapsed = collapsed;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Interface/RailCollapsed", m_railCollapsed);
+        emit railCollapsedChanged(m_railCollapsed);
     }
 }
 

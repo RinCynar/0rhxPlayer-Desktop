@@ -27,6 +27,7 @@ class ConfigManager : public QObject {
     Q_PROPERTY(int lyricsFontSize READ lyricsFontSize WRITE setLyricsFontSize NOTIFY lyricsFontSizeChanged)
     Q_PROPERTY(bool showTrans READ showTrans WRITE setShowTrans NOTIFY showTransChanged)
     Q_PROPERTY(bool autoCollapseRail READ autoCollapseRail WRITE setAutoCollapseRail NOTIFY autoCollapseRailChanged)
+    Q_PROPERTY(bool railCollapsed READ railCollapsed WRITE setRailCollapsed NOTIFY railCollapsedChanged)
     Q_PROPERTY(bool reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY reduceMotionChanged)
 
     // Audio Settings
@@ -72,6 +73,7 @@ public:
     int lyricsFontSize() const { return m_lyricsFontSize; }
     bool showTrans() const { return m_showTrans; }
     bool autoCollapseRail() const { return m_autoCollapseRail; }
+    bool railCollapsed() const { return m_railCollapsed; }
     QString audioDriver() const { return m_audioDriver; }
     QString resampler() const { return m_resampler; }
     QString replayGain() const { return m_replayGain; }
@@ -110,6 +112,7 @@ public:
     Q_INVOKABLE void setLyricsFontSize(int size);
     Q_INVOKABLE void setShowTrans(bool show);
     Q_INVOKABLE void setAutoCollapseRail(bool collapse);
+    Q_INVOKABLE void setRailCollapsed(bool collapsed);
     Q_INVOKABLE void setReduceMotion(bool reduce);
     bool reduceMotion() const { return m_reduceMotion; }
 
@@ -153,6 +156,7 @@ signals:
     void lyricsFontSizeChanged(int fontSize);
     void showTransChanged(bool showTrans);
     void autoCollapseRailChanged(bool autoCollapse);
+    void railCollapsedChanged(bool railCollapsed);
     void reduceMotionChanged(bool reduceMotion);
     void audioDriverChanged(const QString &driver);
     void resamplerChanged(const QString &resampler);
@@ -187,6 +191,7 @@ private:
     int m_lyricsFontSize = 30;
     bool m_showTrans = true;
     bool m_autoCollapseRail = true;
+    bool m_railCollapsed = false;
     bool m_reduceMotion = false;
     QString m_audioDriver = "WASAPI Exclusive";
     QString m_resampler = "SoX Resampler High Quality";

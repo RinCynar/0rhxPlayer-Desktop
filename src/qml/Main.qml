@@ -237,7 +237,6 @@ ApplicationWindow {
 
     property bool isNowPlayingOpen: false
     property bool showTrans: true
-    property var preNowPlayingNavCollapsed: null
     property alias toastBanner: globalToast
 
     readonly property bool isForegroundActive: window.visible && (window.visibility !== Window.Minimized) && (window.visibility !== Window.Hidden) && window.active
@@ -246,26 +245,6 @@ ApplicationWindow {
     }
     Component.onCompleted: {
         AudioEngine.windowActive = isForegroundActive;
-    }
-
-    onIsNowPlayingOpenChanged: {
-        if (isNowPlayingOpen) {
-            viewContainer.frozenWidth = viewContainer.width;
-            if (ConfigManager.autoCollapseRail) {
-                preNowPlayingNavCollapsed = navRail.collapsed;
-                if (!navRail.collapsed) {
-                    navRail.collapsed = true;
-                }
-            }
-        } else {
-            var willExpandRail = (preNowPlayingNavCollapsed === false && ConfigManager.autoCollapseRail);
-            viewContainer.frozenWidth = rootContainer.width - (willExpandRail ? 220 : navRail.width);
-            viewContainer.width = viewContainer.frozenWidth;
-            if (preNowPlayingNavCollapsed !== null) {
-                navRail.collapsed = preNowPlayingNavCollapsed;
-                preNowPlayingNavCollapsed = null;
-            }
-        }
     }
 
     Shortcut {
@@ -316,6 +295,7 @@ ApplicationWindow {
             Layout.minimumWidth: 72
             Layout.maximumWidth: 220
             Layout.preferredWidth: navRail.width
+            autoCollapsed: window.isNowPlayingOpen && (typeof ConfigManager !== "undefined" && ConfigManager ? ConfigManager.autoCollapseRail : true)
             activeTab: window.currentTab
             onTabSelected: function(tabId) {
                 if (window.isNowPlayingOpen) {
@@ -344,11 +324,11 @@ ApplicationWindow {
                 Item {
                     id: viewContainer
                     objectName: "viewContainer"
-                    property real frozenWidth: parent.width
+                    readonly property real manualRailWidth: navRail.manualCollapsed ? 72 : 220
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
-                    width: nowPlayingView.isAnimating ? frozenWidth : parent.width
+                    width: rootContainer.width - manualRailWidth
                     visible: !nowPlayingView.isFullyExpanded
                     enabled: nowPlayingView.isFullyCollapsed
 
@@ -641,9 +621,6 @@ ApplicationWindow {
                     function onIsFullyExpandedChanged() {
                         window.isNowPlayingFullyExpanded = nowPlayingView.isFullyExpanded;
                         if (nowPlayingView.isFullyExpanded) {
-                            if (viewContainer.parent) {
-                                viewContainer.width = viewContainer.parent.width;
-                            }
                             window.saveSnapshot(window.currentTab);
                             gc();
                             if (typeof ConfigManager !== "undefined" && ConfigManager.trimMemory) {
@@ -665,9 +642,6 @@ ApplicationWindow {
                     function onIsFullyCollapsedChanged() {
                         if (nowPlayingView.isFullyCollapsed) {
                             window.isNowPlayingFullyExpanded = false;
-                            if (viewContainer.parent) {
-                                viewContainer.width = viewContainer.parent.width;
-                            }
                             window.restoreSnapshot(window.currentTab);
                         }
                     }

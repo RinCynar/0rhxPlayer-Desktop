@@ -11,10 +11,20 @@ Rectangle {
     signal tabSelected(string tabId)
     signal editNavRequested()
 
-    property bool isCollapsed: false
+    property bool manualCollapsed: (typeof ConfigManager !== "undefined" && ConfigManager) ? ConfigManager.railCollapsed : false
+    property bool autoCollapsed: false
+    readonly property bool isEffectiveCollapsed: manualCollapsed || autoCollapsed
+    property bool isCollapsed: isEffectiveCollapsed
     property alias collapsed: root.isCollapsed
 
-    width: isCollapsed ? 72 : 220
+    Connections {
+        target: (typeof ConfigManager !== "undefined") ? ConfigManager : null
+        function onRailCollapsedChanged(collapsed) {
+            root.manualCollapsed = collapsed;
+        }
+    }
+
+    width: isEffectiveCollapsed ? 72 : 220
     color: Theme.surfaceContainerLow
     clip: true
 
@@ -141,7 +151,13 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.isCollapsed = !root.isCollapsed
+                        onClicked: {
+                            var nextState = !root.manualCollapsed;
+                            root.manualCollapsed = nextState;
+                            if (typeof ConfigManager !== "undefined" && ConfigManager) {
+                                ConfigManager.setRailCollapsed(nextState);
+                            }
+                        }
                     }
                 }
             }
