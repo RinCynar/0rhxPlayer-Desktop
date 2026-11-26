@@ -57,6 +57,7 @@ ScrollView {
     property bool isContentHydrated: false
     property bool isAwaitingFrame: false
     property int frameWitnessCount: 0
+    property bool initialFolderScanRefreshPending: false
 
     // Three-stage recommendation refresh state machine
     readonly property int stageIdle: 0
@@ -85,6 +86,26 @@ ScrollView {
         homeScroll.clearSelection();
 
         retreatAnim.restart();
+    }
+
+    function openEmptyHomeFolderDialog() {
+        var wasEmpty = LibraryManager.trackCount === 0;
+        var folderCount = ConfigManager.scannedFolders.length;
+        LibraryManager.openFolderDialog();
+
+        if (wasEmpty && ConfigManager.scannedFolders.length > folderCount) {
+            initialFolderScanRefreshPending = true;
+            if (!LibraryManager.isScanning) {
+                initialFolderScanRefreshPending = false;
+                triggerRecommendationRefresh();
+            }
+        }
+    }
+
+    function finishInitialFolderScanRefresh() {
+        if (!initialFolderScanRefreshPending || LibraryManager.isScanning) return;
+        initialFolderScanRefreshPending = false;
+        triggerRecommendationRefresh();
     }
 
     function startLoadingStage() {
@@ -311,6 +332,9 @@ ScrollView {
             if (homeScroll.isDataReady && !homeScroll.isContentHydrated) {
                 homeScroll.evaluateHydration();
             }
+        }
+        function onIsScanningChanged() {
+            homeScroll.finishInitialFolderScanRefresh();
         }
         function onTrackCountChanged() {
             if (homeScroll.isDataReady && !homeScroll.isContentHydrated) {
@@ -579,7 +603,7 @@ ScrollView {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: LibraryManager.openFolderDialog()
+                            onClicked: homeScroll.openEmptyHomeFolderDialog()
                         }
                     }
                 }
