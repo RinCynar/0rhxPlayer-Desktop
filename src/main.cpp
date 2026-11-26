@@ -3746,6 +3746,17 @@ int main(int argc, char *argv[])
             }
 
             auto *cm = ConfigManager::instance();
+            QElapsedTimer phaseTimer;
+            phaseTimer.start();
+            QList<qint64> frameSwapTimes;
+            QMetaObject::Connection frameSwapConnection = QObject::connect(
+                mainWindow, &QQuickWindow::frameSwapped, mainWindow,
+                [&phaseTimer, &frameSwapTimes]() { frameSwapTimes.append(phaseTimer.elapsed()); });
+            auto waitForFrames = [](int durationMs) {
+                QEventLoop waitLoop;
+                QTimer::singleShot(durationMs, &waitLoop, &QEventLoop::quit);
+                waitLoop.exec();
+            };
 
             // 1. Preference persistence across restart
             qInfo() << "[Test-Phase32] 1. Testing manual folded preference persistence";
@@ -3814,8 +3825,7 @@ int main(int argc, char *argv[])
                 for (bool manualFold : { false, true }) {
                     cm->setRailCollapsed(manualFold);
                     QCoreApplication::processEvents();
-                    QThread::msleep(350);
-                    QCoreApplication::processEvents();
+                    waitForFrames(350);
                     qreal expectedBaseW = tw - (manualFold ? 72.0 : 220.0);
 
                     // A. Initial closed state
@@ -3835,8 +3845,7 @@ int main(int argc, char *argv[])
                     // B. Open NowPlaying (trigger auto-collapse)
                     mainWindow->setProperty("isNowPlayingOpen", true);
                     QCoreApplication::processEvents();
-                    QThread::msleep(450); // wait for 380ms animation
-                    QCoreApplication::processEvents();
+                    waitForFrames(450);
 
                     auto sOpen = sampleState(QString("Win %1 | Man %2 | Open").arg(tw).arg(manualFold ? "Fold" : "Exp"));
                     logSample(sOpen);
@@ -3876,8 +3885,7 @@ int main(int argc, char *argv[])
                         pass = false;
                     }
 
-                    QThread::msleep(400); // wait for 320ms collapse
-                    QCoreApplication::processEvents();
+                    waitForFrames(400);
                     auto sSettled = sampleState(QString("Win %1 | Man %2 | Settled").arg(tw).arg(manualFold ? "Fold" : "Exp"));
                     logSample(sSettled);
                     if (sSettled.containerW != expectedBaseW) {
@@ -3916,8 +3924,7 @@ int main(int argc, char *argv[])
                 QCoreApplication::processEvents();
                 mainWindow->setProperty("isNowPlayingOpen", true);
                 QCoreApplication::processEvents();
-                QThread::msleep(400);
-                QCoreApplication::processEvents();
+                waitForFrames(400);
                 bool railDidCollapse = navRail->property("collapsed").toBool();
                 qInfo() << "[Test-Phase32] AutoCollapse OFF - NowPlaying open - railCollapsed:" << railDidCollapse;
                 if (railDidCollapse) {
@@ -3926,24 +3933,22 @@ int main(int argc, char *argv[])
                 }
                 mainWindow->setProperty("isNowPlayingOpen", false);
                 QCoreApplication::processEvents();
-                QThread::msleep(350);
-                QCoreApplication::processEvents();
+                waitForFrames(350);
                 cm->setAutoCollapseRail(true);
 
                 // F. Rapid Reversals
                 mainWindow->setProperty("isNowPlayingOpen", true);
                 QCoreApplication::processEvents();
-                QThread::msleep(50);
+                waitForFrames(50);
                 mainWindow->setProperty("isNowPlayingOpen", false);
                 QCoreApplication::processEvents();
-                QThread::msleep(50);
+                waitForFrames(50);
                 mainWindow->setProperty("isNowPlayingOpen", true);
                 QCoreApplication::processEvents();
-                QThread::msleep(50);
+                waitForFrames(50);
                 mainWindow->setProperty("isNowPlayingOpen", false);
                 QCoreApplication::processEvents();
-                QThread::msleep(450);
-                QCoreApplication::processEvents();
+                waitForFrames(450);
                 auto sReversal = sampleState(QString("Win %1 | Rapid Reversals").arg(tw));
                 logSample(sReversal);
                 qreal expBase = tw - 220.0;
@@ -3960,6 +3965,10 @@ int main(int argc, char *argv[])
             cm->setRailCollapsed(false);
             cm->setAutoCollapseRail(true);
             QCoreApplication::processEvents();
+
+            QObject::disconnect(frameSwapConnection);
+            qInfo() << "[Test-Phase32] Frame swaps sampled:" << frameSwapTimes.size()
+                    << "timestamps(ms):" << frameSwapTimes;
 
             qInfo() << "=== Phase 32 Navigation Rail Decoupling Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
             QCoreApplication::exit(pass ? 0 : 1);
