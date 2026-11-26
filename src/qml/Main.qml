@@ -327,8 +327,8 @@ ApplicationWindow {
                     readonly property real manualRailWidth: navRail.manualCollapsed ? 72 : 220
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
-                    anchors.left: parent.left
-                    width: rootContainer.width - manualRailWidth
+                    width: rootContainer.width - (navRail.autoLayoutLocked ? manualRailWidth : navRail.width)
+
                     visible: !nowPlayingView.isFullyExpanded
                     enabled: nowPlayingView.isFullyCollapsed
 

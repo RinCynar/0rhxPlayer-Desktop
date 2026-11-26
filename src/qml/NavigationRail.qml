@@ -13,6 +13,11 @@ Rectangle {
 
     property bool manualCollapsed: (typeof ConfigManager !== "undefined" && ConfigManager) ? ConfigManager.railCollapsed : false
     property bool autoCollapsed: false
+    property bool autoCollapseTransitionActive: false
+    readonly property bool autoLayoutLocked: autoCollapsed || autoCollapseTransitionActive
+    readonly property real manualWidth: manualCollapsed ? 72 : 220
+    readonly property real targetRailWidth: isEffectiveCollapsed ? 72 : 220
+    property real animatedRailWidth: targetRailWidth
     readonly property bool isEffectiveCollapsed: manualCollapsed || autoCollapsed
     property bool isCollapsed: isEffectiveCollapsed
     property alias collapsed: root.isCollapsed
@@ -24,15 +29,33 @@ Rectangle {
         }
     }
 
-    width: isEffectiveCollapsed ? 72 : 220
+    width: Math.abs(animatedRailWidth - targetRailWidth) < 0.5
+        ? targetRailWidth
+        : Math.max(72, Math.min(220, animatedRailWidth))
     color: Theme.surfaceContainerLow
     clip: true
 
-    Behavior on width {
-        NumberAnimation {
-            duration: Theme.reduceMotion ? 0 : 250
-            easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-            easing.overshoot: 1.15
+    onAutoCollapsedChanged: {
+        if (autoCollapsed) {
+            autoCollapseTransitionActive = true;
+        } else if (Math.abs(width - manualWidth) < 0.5) {
+            autoCollapseTransitionActive = false;
+        }
+    }
+
+    onWidthChanged: {
+        if (autoCollapseTransitionActive && !autoCollapsed && Math.abs(width - manualWidth) < 0.5) {
+            autoCollapseTransitionActive = false;
+        }
+    }
+
+    Behavior on animatedRailWidth {
+        enabled: !Theme.reduceMotion
+        SpringAnimation {
+            spring: 5.0
+            damping: 0.5
+            mass: 1.0
+            epsilon: 0.25
         }
     }
 

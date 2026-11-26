@@ -3810,19 +3810,20 @@ int main(int argc, char *argv[])
                 s.manualCollapsed = navRail->property("manualCollapsed").toBool();
                 s.autoCollapsed = navRail->property("autoCollapsed").toBool();
                 s.containerW = container->property("width").toReal();
-                s.containerX = s.railW;
+                s.containerX = s.railW + container->property("x").toReal();
                 s.containerRightBound = s.containerX + s.containerW;
                 return s;
             };
 
             auto logSample = [](const GeometrySample &s) {
-                qInfo().noquote() << QString("[Test-Phase32 Sample] %1 | winW: %2 | railW: %3 | collapsed: %4 | manual: %5 | auto: %6 | containerW: %7 | rightBound: %8")
+                qInfo().noquote() << QString("[Test-Phase32 Sample] %1 | winW: %2 | railW: %3 | collapsed: %4 | manual: %5 | auto: %6 | contentX: %7 | containerW: %8 | rightBound: %9")
                     .arg(s.label, -32)
                     .arg(s.winW, 4)
                     .arg(s.railW, 3)
                     .arg(s.railCollapsed ? "true " : "false")
                     .arg(s.manualCollapsed ? "true " : "false")
                     .arg(s.autoCollapsed ? "true " : "false")
+                    .arg(s.containerX, 5)
                     .arg(s.containerW, 5)
                     .arg(s.containerRightBound, 5);
             };
@@ -3837,8 +3838,35 @@ int main(int argc, char *argv[])
                 for (bool manualFold : { false, true }) {
                     cm->setRailCollapsed(manualFold);
                     QCoreApplication::processEvents();
-                    waitForFrames(350);
+                    waitForFrames(500);
                     qreal expectedBaseW = tw - (manualFold ? 72.0 : 220.0);
+
+                    // Manual preference changes animate the content width with the rail.
+                    cm->setRailCollapsed(!manualFold);
+                    QCoreApplication::processEvents();
+                    bool sawIntermediateManualWidth = false;
+                    for (int frame = 0; frame < 15; ++frame) {
+                        waitForFrames(20);
+                        const auto s = sampleState(QString("Win %1 | Manual motion %2").arg(tw).arg(frame));
+                        logSample(s);
+                        const bool targetManualFold = !manualFold;
+                        const qreal targetWidth = tw - (targetManualFold ? 72.0 : 220.0);
+                        if (s.containerW > qMin(expectedBaseW, targetWidth) + 2.0
+                                && s.containerW < qMax(expectedBaseW, targetWidth) - 2.0)
+                            sawIntermediateManualWidth = true;
+                        if (s.containerX < 0 || s.containerRightBound > tw + 1.0) {
+                            qWarning() << "[Test-Phase32] Manual animation escaped the window bounds!" << s.containerX << s.containerRightBound;
+                            pass = false;
+                        }
+                    }
+                    if (!sawIntermediateManualWidth) {
+                        qWarning() << "[Test-Phase32] Manual content width did not expose smooth intermediate values!";
+                        pass = false;
+                    }
+                    waitForFrames(500);
+                    cm->setRailCollapsed(manualFold);
+                    QCoreApplication::processEvents();
+                    waitForFrames(500);
 
                     // A. Initial closed state
                     mainWindow->setProperty("isNowPlayingOpen", false);
@@ -3857,7 +3885,25 @@ int main(int argc, char *argv[])
                     // B. Open NowPlaying (trigger auto-collapse)
                     mainWindow->setProperty("isNowPlayingOpen", true);
                     QCoreApplication::processEvents();
-                    waitForFrames(450);
+                    bool sawAutoMotion = false;
+                    for (int frame = 0; frame < 15; ++frame) {
+                        waitForFrames(20);
+                        const auto s = sampleState(QString("Win %1 | Auto open motion %2").arg(tw).arg(frame));
+                        logSample(s);
+                        if (s.railW > 72.0 && s.railW < 220.0)
+                            sawAutoMotion = true;
+                        if (qAbs(s.containerW - expectedBaseW) > 1.0
+                                || qAbs(s.containerX - s.railW) > 2.0
+                                || s.containerRightBound > tw + 1.0) {
+                            qWarning() << "[Test-Phase32] Auto-collapse content geometry was not synchronized!";
+                            pass = false;
+                        }
+                    }
+                    if (!manualFold && !sawAutoMotion) {
+                        qWarning() << "[Test-Phase32] Auto-collapse did not expose intermediate rail frames!";
+                        pass = false;
+                    }
+                    waitForFrames(250);
 
                     auto sOpen = sampleState(QString("Win %1 | Man %2 | Open").arg(tw).arg(manualFold ? "Fold" : "Exp"));
                     logSample(sOpen);
@@ -3931,7 +3977,18 @@ int main(int argc, char *argv[])
                         pass = false;
                     }
 
-                    waitForFrames(400);
+                    for (int frame = 0; frame < 15; ++frame) {
+                        waitForFrames(20);
+                        const auto s = sampleState(QString("Win %1 | Auto close motion %2").arg(tw).arg(frame));
+                        logSample(s);
+                        if (qAbs(s.containerW - expectedBaseW) > 1.0
+                                || qAbs(s.containerX - s.railW) > 2.0
+                                || s.containerRightBound > tw + 1.0) {
+                            qWarning() << "[Test-Phase32] Auto-expand content geometry was not synchronized!";
+                            pass = false;
+                        }
+                    }
+                    waitForFrames(250);
                     auto sSettled = sampleState(QString("Win %1 | Man %2 | Settled").arg(tw).arg(manualFold ? "Fold" : "Exp"));
                     logSample(sSettled);
                     if (sSettled.containerW != expectedBaseW) {
@@ -3948,6 +4005,10 @@ int main(int argc, char *argv[])
                     }
                     if (sSettled.railCollapsed != manualFold) {
                         qWarning() << "[Test-Phase32] Settled railCollapsed state mismatch! Expected:" << manualFold << "Got:" << sSettled.railCollapsed;
+                        pass = false;
+                    }
+                    if (qAbs(sSettled.containerX - (manualFold ? 72.0 : 220.0)) > 1.0) {
+                        qWarning() << "[Test-Phase32] Auto-expand did not restore content origin!" << sSettled.containerX;
                         pass = false;
                     }
 
@@ -3985,11 +4046,23 @@ int main(int argc, char *argv[])
                 waitForFrames(50);
                 mainWindow->setProperty("isNowPlayingOpen", false);
                 QCoreApplication::processEvents();
-                waitForFrames(450);
+                for (int frame = 0; frame < 23; ++frame) {
+                    waitForFrames(20);
+                    const auto s = sampleState(QString("Win %1 | Rapid reversal motion %2").arg(tw).arg(frame));
+                    logSample(s);
+                    if (qAbs(s.containerW - (tw - 220.0)) > 1.0
+                            || qAbs(s.containerX - s.railW) > 2.0
+                            || s.containerRightBound > tw + 1.0) {
+                        qWarning() << "[Test-Phase32] Rapid reversal escaped the window bounds!" << s.containerX << s.containerRightBound;
+                        pass = false;
+                    }
+                }
                 auto sReversal = sampleState(QString("Win %1 | Rapid Reversals").arg(tw));
                 logSample(sReversal);
                 qreal expBase = tw - 220.0;
-                if (sReversal.containerW != expBase || sReversal.railCollapsed) {
+                if (sReversal.containerW != expBase || sReversal.railCollapsed
+                        || qAbs(sReversal.containerX - 220.0) > 1.0
+                        || sReversal.containerRightBound > tw + 1.0) {
                     qWarning() << "[Test-Phase32] Rapid reversal settled state inconsistent! containerW:" << sReversal.containerW << "railCollapsed:" << sReversal.railCollapsed;
                     pass = false;
                 }
