@@ -3757,6 +3757,18 @@ int main(int argc, char *argv[])
                 QTimer::singleShot(durationMs, &waitLoop, &QEventLoop::quit);
                 waitLoop.exec();
             };
+            auto waitForQueueView = [mainWindow, &waitForFrames]() -> QObject* {
+                QElapsedTimer timeout;
+                timeout.start();
+                QObject *queueView = nullptr;
+                while (timeout.elapsed() < 3000) {
+                    QCoreApplication::processEvents();
+                    queueView = mainWindow->findChild<QObject*>("queueView");
+                    if (queueView) return queueView;
+                    waitForFrames(20);
+                }
+                return nullptr;
+            };
 
             // 1. Preference persistence across restart
             qInfo() << "[Test-Phase32] 1. Testing manual folded preference persistence";
@@ -3863,17 +3875,51 @@ int main(int argc, char *argv[])
                         pass = false;
                     }
 
-                    // C. Test Main Page Recreation while temporarily collapsed
+                    // C. Test Queue page creation and snapshot restoration while Now Playing is open
+                    mainWindow->setProperty("keepAllViewsLoaded", true);
+                    qInfo() << "[Test-Phase32] Enabling retained-page test mode while Now Playing remains open";
                     mainWindow->setProperty("currentTab", "queue");
                     QCoreApplication::processEvents();
                     QObject *queueLoader = mainWindow->findChild<QObject*>("queueLoader");
-                    if (queueLoader) {
+                    QObject *queueView = waitForQueueView();
+                    if (!queueLoader || !queueView) {
+                        qWarning() << "[Test-Phase32] Queue page failed to activate while Now Playing was open! loader:"
+                                   << queueLoader << "queueView:" << queueView;
+                        pass = false;
+                    } else {
+                        qInfo() << "[Test-Phase32] Queue page created while temporarily collapsed";
                         qreal qW = queueLoader->property("width").toReal();
-                        if (qW > 0 && qW != expectedBaseW) {
-                            qWarning() << "[Test-Phase32] Recreated Queue page width does not match manual baseline! Expected:" << expectedBaseW << "Got:" << qW;
+                        qreal qvW = queueView->property("width").toReal();
+                        qInfo() << "[Test-Phase32] Queue created widths | loader:" << qW << "view:" << qvW
+                                << "manual baseline:" << expectedBaseW;
+                        if (qW != expectedBaseW || qvW != expectedBaseW) {
+                            qWarning() << "[Test-Phase32] Created Queue page width does not match manual baseline! Expected:"
+                                       << expectedBaseW << "loader:" << qW << "view:" << qvW;
                             pass = false;
                         }
+
+                        queueView->setProperty("subTab", "played");
+                        mainWindow->setProperty("currentTab", "home");
+                        QCoreApplication::processEvents();
+                        waitForFrames(50);
+                        mainWindow->setProperty("currentTab", "queue");
+                        QCoreApplication::processEvents();
+                        queueView = waitForQueueView();
+                        if (!queueView) {
+                            qWarning() << "[Test-Phase32] Queue page failed to restore while Now Playing was open!";
+                            pass = false;
+                        } else {
+                            qInfo() << "[Test-Phase32] Queue page restored subTab:"
+                                    << queueView->property("subTab").toString();
+                            if (queueView->property("subTab").toString() != "played") {
+                                qWarning() << "[Test-Phase32] Queue page snapshot was not restored!";
+                                pass = false;
+                            }
+                        }
                     }
+                    mainWindow->setProperty("currentTab", "home");
+                    QCoreApplication::processEvents();
+                    mainWindow->setProperty("keepAllViewsLoaded", false);
 
                     // D. Close NowPlaying (frame 0 check and settled check)
                     mainWindow->setProperty("isNowPlayingOpen", false);
@@ -3906,15 +3952,6 @@ int main(int argc, char *argv[])
                     }
 
                     // Verify Queue right-edge controls if loaded
-                    QObject *queueView = mainWindow->findChild<QObject*>("queueView");
-                    if (queueView) {
-                        qreal qvW = queueView->property("width").toReal();
-                        qInfo() << "[Test-Phase32] QueueView settled width:" << qvW << "(must equal" << expectedBaseW << ")";
-                        if (qvW != expectedBaseW) {
-                            qWarning() << "[Test-Phase32] QueueView width mismatch!";
-                            pass = false;
-                        }
-                    }
                 }
 
                 // E. Test with AutoCollapse OFF
