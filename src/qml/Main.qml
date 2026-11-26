@@ -247,6 +247,67 @@ ApplicationWindow {
         AudioEngine.windowActive = isForegroundActive;
     }
 
+    function playbackShortcutsEnabled(respectControls) {
+        var item = window.activeFocusItem;
+        while (item) {
+            if (item instanceof TextInput || item instanceof TextEdit || item instanceof TextArea ||
+                    (typeof item.editable === "boolean" && item.editable))
+                return false;
+            if (respectControls && item.activeFocusOnTab)
+                return false;
+            item = item.parent;
+        }
+        return true;
+    }
+
+    function seekByShortcut(delta) {
+        if (AudioEngine.durationMs > 0)
+            AudioEngine.seek(Math.max(0, Math.min(AudioEngine.durationMs, AudioEngine.positionMs + delta)));
+    }
+
+    function changeVolumeByShortcut(delta) {
+        AudioEngine.volume = Math.max(0, Math.min(1, AudioEngine.volume + delta));
+    }
+
+    Shortcut {
+        sequence: "Space"
+        enabled: window.playbackShortcutsEnabled(true)
+        onActivated: {
+            if (AudioEngine.playbackState === 1) AudioEngine.pause();
+            else AudioEngine.resume();
+        }
+    }
+    Shortcut {
+        sequence: "Left"
+        enabled: window.playbackShortcutsEnabled(false)
+        onActivated: window.seekByShortcut(-5000)
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: window.playbackShortcutsEnabled(false)
+        onActivated: window.seekByShortcut(5000)
+    }
+    Shortcut {
+        sequence: "Up"
+        enabled: window.playbackShortcutsEnabled(false)
+        onActivated: window.changeVolumeByShortcut(0.05)
+    }
+    Shortcut {
+        sequence: "Down"
+        enabled: window.playbackShortcutsEnabled(false)
+        onActivated: window.changeVolumeByShortcut(-0.05)
+    }
+    Shortcut {
+        sequence: "Return"
+        enabled: window.playbackShortcutsEnabled(true)
+        onActivated: window.isNowPlayingOpen = !window.isNowPlayingOpen
+    }
+    Shortcut {
+        sequence: "Enter"
+        enabled: window.playbackShortcutsEnabled(true)
+        onActivated: window.isNowPlayingOpen = !window.isNowPlayingOpen
+    }
+
     Shortcut {
         sequence: "Escape"
         enabled: window.isNowPlayingOpen
