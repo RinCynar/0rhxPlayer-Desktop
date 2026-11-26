@@ -110,8 +110,8 @@ Item {
     Behavior on y {
         NumberAnimation {
             id: yAnim
-            duration: Theme.reduceMotion ? 0 : (root.isOpen ? 380 : 320)
-            easing.type: (Theme.reduceMotion || !root.isOpen) ? Easing.OutCubic : Easing.OutBack
+            duration: (root.isOpen ? 380 : 320)
+            easing.type: !root.isOpen ? Easing.OutCubic : Easing.OutBack
             easing.overshoot: 1.12
         }
     }
@@ -160,7 +160,7 @@ Item {
         var maxY = minY + Math.max(0, lyricsList.contentHeight - lyricsList.height);
         targetY = Math.max(minY, Math.min(maxY, targetY));
 
-        if (imm || (Theme.reduceMotion && root.isAnimating)) {
+        if (imm) {
             lyricSpringAnim.stop();
             lyricsList.contentY = targetY;
             return;
@@ -557,9 +557,9 @@ Item {
                     target: lyricsList
                     property: "contentY"
                     alwaysRunToEnd: false
-                    duration: Theme.reduceMotion ? 200 : 460
-                    easing.type: Theme.reduceMotion ? Easing.OutCubic : Easing.OutBack
-                    easing.overshoot: Theme.reduceMotion ? 1.0 : 1.14
+                    duration: 460
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.14
                     onFinished: {
                         var minY = -lyricsList.height * 0.47;
                         var maxY = minY + Math.max(0, lyricsList.contentHeight - lyricsList.height);
@@ -737,19 +737,19 @@ Item {
 
                                 Behavior on scale {
                                     NumberAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 250
+                                        duration: 250
                                         easing.type: Easing.OutCubic
                                     }
                                 }
                                 Behavior on opacity {
                                     NumberAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 250
+                                        duration: 250
                                         easing.type: Easing.OutCubic
                                     }
                                 }
                                 Behavior on color {
                                     ColorAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 200
+                                        duration: 200
                                     }
                                 }
                             }
@@ -772,19 +772,19 @@ Item {
 
                                 Behavior on scale {
                                     NumberAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 250
+                                        duration: 250
                                         easing.type: Easing.OutCubic
                                     }
                                 }
                                 Behavior on opacity {
                                     NumberAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 250
+                                        duration: 250
                                         easing.type: Easing.OutCubic
                                     }
                                 }
                                 Behavior on color {
                                     ColorAnimation {
-                                        duration: Theme.reduceMotion ? 0 : 200
+                                        duration: 200
                                     }
                                 }
                             }

@@ -1592,16 +1592,6 @@
         <translation>展开 NowPlaying 时自动释放侧边空间</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1264" />
-        <source>Reduce Motion</source>
-        <translation>减弱动态效果</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/SettingsView.qml" line="1270" />
-        <source>Minimize animations and transitions across the interface</source>
-        <translation>最小化界面所有过渡动效与动画</translation>
-    </message>
-    <message>
         <location filename="../src/qml/SettingsView.qml" line="1313" />
         <source>Audio Engine &amp; Hardware Output</source>
         <translation>音频引擎与硬件输出</translation>

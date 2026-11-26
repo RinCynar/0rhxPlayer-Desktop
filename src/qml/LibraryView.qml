@@ -542,8 +542,8 @@ Item {
 
                             Behavior on scale {
                                 NumberAnimation {
-                                    duration: Theme.reduceMotion ? 0 : 200
-                                    easing.type: Theme.reduceMotion ? Easing.Linear : (chipMouse.pressed ? Easing.OutQuad : Easing.OutBack)
+                                    duration: 200
+                                    easing.type: (chipMouse.pressed ? Easing.OutQuad : Easing.OutBack)
                                     easing.overshoot: 1.25
                                 }
                             }
@@ -2271,8 +2271,8 @@ Item {
                 y: libraryRoot.selectedGroup != null ? 0 : 16
                 Behavior on y {
                     NumberAnimation {
-                        duration: Theme.reduceMotion ? 0 : 250
-                        easing.type: Theme.reduceMotion ? Easing.Linear : (libraryRoot.selectedGroup != null ? Easing.OutBack : Easing.OutCubic)
+                        duration: 250
+                        easing.type: (libraryRoot.selectedGroup != null ? Easing.OutBack : Easing.OutCubic)
                         easing.overshoot: 1.15
                     }
                 }
@@ -2301,8 +2301,8 @@ Item {
                 y: libraryRoot.selectedGroup == null ? 0 : -10
                 Behavior on y {
                     NumberAnimation {
-                        duration: Theme.reduceMotion ? 0 : 250
-                        easing.type: Theme.reduceMotion ? Easing.Linear : (libraryRoot.selectedGroup == null ? Easing.OutBack : Easing.OutCubic)
+                        duration: 250
+                        easing.type: (libraryRoot.selectedGroup == null ? Easing.OutBack : Easing.OutCubic)
                         easing.overshoot: 1.15
                     }
                 }
@@ -2323,8 +2323,8 @@ Item {
                     y: titlesTabItem.isTabActive ? 0 : 12
                     Behavior on y {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (titlesTabItem.isTabActive ? Easing.OutBack : Easing.OutCubic)
+                            duration: 250
+                            easing.type: (titlesTabItem.isTabActive ? Easing.OutBack : Easing.OutCubic)
                             easing.overshoot: 1.15
                         }
                     }
@@ -2351,8 +2351,8 @@ Item {
                     y: libraryRoot.currentTab === "albums" ? 0 : 12
                     Behavior on y {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (libraryRoot.currentTab === "albums" ? Easing.OutBack : Easing.OutCubic)
+                            duration: 250
+                            easing.type: (libraryRoot.currentTab === "albums" ? Easing.OutBack : Easing.OutCubic)
                             easing.overshoot: 1.15
                         }
                     }
@@ -2379,8 +2379,8 @@ Item {
                     y: libraryRoot.currentTab === "artists" ? 0 : 12
                     Behavior on y {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (libraryRoot.currentTab === "artists" ? Easing.OutBack : Easing.OutCubic)
+                            duration: 250
+                            easing.type: (libraryRoot.currentTab === "artists" ? Easing.OutBack : Easing.OutCubic)
                             easing.overshoot: 1.15
                         }
                     }
@@ -2407,8 +2407,8 @@ Item {
                     y: libraryRoot.currentTab === "folders" ? 0 : 12
                     Behavior on y {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (libraryRoot.currentTab === "folders" ? Easing.OutBack : Easing.OutCubic)
+                            duration: 250
+                            easing.type: (libraryRoot.currentTab === "folders" ? Easing.OutBack : Easing.OutCubic)
                             easing.overshoot: 1.15
                         }
                     }

@@ -10,11 +10,10 @@ QtObject {
     property string themeMode: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.themeMode) ? ConfigManager.themeMode : "dark"
     readonly property bool isDark: themeMode === "light" ? false : true
 
-    // Motion Spec & Reduced Motion support
-    readonly property bool reduceMotion: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.reduceMotion) ? ConfigManager.reduceMotion : false
-    readonly property int motionDurationFast: reduceMotion ? 0 : 100
-    readonly property int motionDurationMedium: reduceMotion ? 0 : 180
-    readonly property int motionDurationSlow: reduceMotion ? 0 : 250
+    // Motion Spec
+    readonly property int motionDurationFast: 100
+    readonly property int motionDurationMedium: 180
+    readonly property int motionDurationSlow: 250
 
     // ========================================================================
     // Dynamic M3 HCT (Hue, Chroma, Tone) Engine

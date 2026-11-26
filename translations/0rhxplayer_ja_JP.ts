@@ -1592,16 +1592,6 @@
         <translation>全画面再生時にサイドバーを畳んで没入感を向上</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1264" />
-        <source>Reduce Motion</source>
-        <translation>視覚効果を減らす</translation>
-    </message>
-    <message>
-        <location filename="../src/qml/SettingsView.qml" line="1270" />
-        <source>Minimize animations and transitions across the interface</source>
-        <translation>インターフェース全体のトランジションとアニメーションを最小限に抑える</translation>
-    </message>
-    <message>
         <location filename="../src/qml/SettingsView.qml" line="1313" />
         <source>Audio Engine &amp; Hardware Output</source>
         <translation>オーディオエンジンとハードウェア出力</translation>

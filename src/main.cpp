@@ -3140,24 +3140,8 @@ int main(int argc, char *argv[])
                 }
             }
 
-            // 9. Verify Phase 23: M3 Components, HCT Color Space & Reduce Motion
-            qInfo() << "[Test-Plugin] Verifying Phase 23 M3 Component Kit, HCT Color System & Reduce Motion...";
-            // 9.1 Reduce Motion toggle and config persistence
-            bool origMotion = cm->reduceMotion();
-            cm->setReduceMotion(true);
-            if (!cm->reduceMotion()) {
-                qWarning() << "[Test-Plugin] Failed to set reduceMotion to true!";
-                pass = false;
-            } else {
-                QSettings testCfg(PathManager::instance()->configFile(), QSettings::IniFormat);
-                if (!testCfg.value("Interface/ReduceMotion").toBool()) {
-                    qWarning() << "[Test-Plugin] reduceMotion setting failed to persist in QSettings!";
-                    pass = false;
-                } else {
-                    qInfo() << "[Test-Plugin] Phase 23 ReduceMotion config toggle & persistence verified: PASSED";
-                }
-            }
-            cm->setReduceMotion(origMotion);
+            // 9. Verify Phase 23: M3 Components and HCT Color Space
+            qInfo() << "[Test-Plugin] Verifying Phase 23 M3 Component Kit and HCT Color System...";
 
             // 9.2 Verify M3 Shared Components in QRC
             QStringList reqComponents = {
@@ -3428,7 +3412,7 @@ int main(int argc, char *argv[])
             QCoreApplication::processEvents();
             qInfo() << "[Test-Phase31] UI tree, routing fallback, NowPlaying and Settings verification:" << (pass ? "PASSED" : "FAILED");
 
-            // 3. Phase 31 T2: Now Playing M3 Spring Physics, Drag Ownership, Active Line Scaling, and Reduce Motion Verification
+            // 3. Phase 31 T2: Now Playing M3 Spring Physics, Drag Ownership, and Active Line Scaling
             qInfo() << "[Test-Phase31] Beginning T2: Now Playing M3 Spring Physics & Motion Verification...";
             mainWindow->setProperty("isNowPlayingOpen", true);
             QCoreApplication::processEvents();
@@ -3578,57 +3562,6 @@ int main(int argc, char *argv[])
                 QImage imgRestore = mainWindow->grabWindow();
                 imgRestore.save(QDir::currentPath() + "/build/captures/verify_p31_t2_captures/frame_04_post_drag_settled.png");
 
-                // --- Test 3C: Global Reduce Motion mode (Zero overshoot / No spring oscillation) ---
-                cm->setReduceMotion(true);
-                QCoreApplication::processEvents();
-                QThread::msleep(50);
-                QCoreApplication::processEvents();
-
-                double rmOvershootProp = lyricsList->property("springOvershoot").toDouble();
-                qInfo() << "[Test-Phase31] Reduce Motion enabled. Configured overshoot factor:" << rmOvershootProp;
-                if (rmOvershootProp > 1.0) {
-                    qWarning() << "[Test-Phase31] In Reduce Motion mode, overshoot factor must be <= 1.0, got:" << rmOvershootProp;
-                    pass = false;
-                }
-
-                // Transition from Line 2 to Line 3 under Reduce Motion
-                double preRMY = lyricsList->property("contentY").toDouble();
-                audio->lyrics()->updatePosition(6050); // Line 3
-                QCoreApplication::processEvents();
-
-                double rmTargetY = lyricsList->property("springTargetY").toDouble();
-                double maxRMContentY = preRMY;
-                bool strictlyMonotonic = true;
-                double lastY = preRMY;
-
-                for (int t = 0; t <= 350; t += 25) {
-                    QThread::msleep(25);
-                    QCoreApplication::processEvents();
-                    double curY = lyricsList->property("contentY").toDouble();
-                    if (curY < lastY - 0.5) {
-                        strictlyMonotonic = false; // Reversed direction (oscillated)
-                    }
-                    if (curY > maxRMContentY) maxRMContentY = curY;
-                    lastY = curY;
-                }
-
-                double finalRMY = lyricsList->property("contentY").toDouble();
-                qInfo() << "[Test-Phase31] Reduce Motion transition: target:" << rmTargetY
-                        << "| max observed:" << maxRMContentY << "| settled:" << finalRMY;
-
-                if (maxRMContentY > rmTargetY + 0.5) {
-                    qWarning() << "[Test-Phase31] Overshoot observed in Reduce Motion mode! max:" << maxRMContentY << "target:" << rmTargetY;
-                    pass = false;
-                } else if (!strictlyMonotonic) {
-                    qWarning() << "[Test-Phase31] Oscillation detected in Reduce Motion transition!";
-                    pass = false;
-                } else {
-                    qInfo() << "[Test-Phase31] Reduce Motion zero-overshoot monotonic transition verified: PASSED";
-                }
-
-                QImage imgRM = mainWindow->grabWindow();
-                imgRM.save(QDir::currentPath() + "/build/captures/verify_p31_t2_captures/frame_05_reduce_motion_line3.png");
-
                 // --- Test 3D: Rapid interrupted transitions & boundaries ---
                 // Rapidly switch between closely timed lines 3 and 4
                 audio->lyrics()->updatePosition(6360); // Line 4 (closely timed line)
@@ -3637,7 +3570,7 @@ int main(int argc, char *argv[])
                 QCoreApplication::processEvents();
                 audio->lyrics()->updatePosition(8100); // Line 5 (word-timed line)
                 QCoreApplication::processEvents();
-                QThread::msleep(400);
+                QThread::msleep(500);
                 QCoreApplication::processEvents();
 
                 double line5Y = lyricsList->property("contentY").toDouble();
@@ -3675,7 +3608,6 @@ int main(int argc, char *argv[])
                 }
 
                 // Restore settings and state
-                cm->setReduceMotion(false);
                 audio->lyrics()->clear();
                 mainWindow->setProperty("isNowPlayingOpen", false);
                 QCoreApplication::processEvents();

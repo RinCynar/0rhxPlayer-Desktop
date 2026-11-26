@@ -84,12 +84,7 @@ ScrollView {
         preservedContentHeight = Math.max(recommendationsContent.implicitHeight, 360);
         homeScroll.clearSelection();
 
-        if (Theme.reduceMotion) {
-            recommendationsContent.opacity = 0.0;
-            startLoadingStage();
-        } else {
-            retreatAnim.restart();
-        }
+        retreatAnim.restart();
     }
 
     function startLoadingStage() {
@@ -132,18 +127,10 @@ ScrollView {
         refreshStage = stageReveal;
         console.warn("[HomeRefresh] Stage 3 (Reveal): Loader fade out and 180ms ease-out upward reveal initiated.");
 
-        if (Theme.reduceMotion) {
-            loaderWrapper.opacity = 0.0;
-            loaderWrapper.visible = false;
-            recommendationsContent.opacity = 1.0;
-            recommendationsContent.y = 0;
-            finishRefreshCycle();
-        } else {
-            loaderFadeAnim.restart();
-            recommendationsContent.y = 12;
-            recommendationsContent.opacity = 0.0;
-            revealAnim.restart();
-        }
+        loaderFadeAnim.restart();
+        recommendationsContent.y = 12;
+        recommendationsContent.opacity = 0.0;
+        revealAnim.restart();
     }
 
     function finishRefreshCycle() {
@@ -184,7 +171,7 @@ ScrollView {
         target: recommendationsContent
         property: "opacity"
         to: 0.0
-        duration: Theme.reduceMotion ? 0 : 100
+        duration: 100
         easing.type: Easing.InQuad
         onFinished: {
             homeScroll.startLoadingStage();
@@ -196,8 +183,8 @@ ScrollView {
         target: loaderWrapper
         property: "opacity"
         to: 0.0
-        duration: Theme.reduceMotion ? 0 : 180
-        easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutCubic
+        duration: 180
+        easing.type: Easing.OutCubic
         onFinished: {
             loaderWrapper.visible = false;
         }
@@ -210,16 +197,16 @@ ScrollView {
             property: "opacity"
             from: 0.0
             to: 1.0
-            duration: Theme.reduceMotion ? 0 : 180
-            easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutCubic
+            duration: 180
+            easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: recommendationsContent
             property: "y"
-            from: Theme.reduceMotion ? 0 : 12
+            from: 12
             to: 0
-            duration: Theme.reduceMotion ? 0 : 180
-            easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutCubic
+            duration: 180
+            easing.type: Easing.OutCubic
         }
         onFinished: {
             homeScroll.finishRefreshCycle();
@@ -482,8 +469,8 @@ ScrollView {
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 200
-                            easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutBack
+                            duration: 200
+                            easing.type: Easing.OutBack
                             easing.overshoot: 1.25
                         }
                     }
@@ -661,7 +648,7 @@ ScrollView {
                                     property: "rotation"
                                     from: 0
                                     to: 360
-                                    duration: Theme.reduceMotion ? 0 : 600
+                                    duration: 600
                                     loops: Animation.Infinite
                                     running: homeScroll.isRefreshingRecommendations
                                 }
@@ -1157,7 +1144,6 @@ ScrollView {
                 height: 40
                 color: Theme.primary
                 running: homeScroll.refreshStage === homeScroll.stageLoading
-                reduceMotion: Theme.reduceMotion
                 anchors.centerIn: parent
             }
         }

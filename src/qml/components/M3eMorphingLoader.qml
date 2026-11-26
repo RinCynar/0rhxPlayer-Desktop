@@ -11,7 +11,6 @@ Item {
     property int size: 38
     property color color: Theme.primary
     property bool running: true
-    property bool reduceMotion: Theme.reduceMotion
 
     property int morphDuration: 550
     property real morphProgress: 0.0
@@ -35,10 +34,6 @@ Item {
         if (canvas) canvas.requestPaint();
     }
 
-    onReduceMotionChanged: {
-        updateMorphGeometry();
-    }
-
     NumberAnimation {
         id: morphAnim
         target: loaderRoot
@@ -47,7 +42,7 @@ Item {
         to: 4.0
         duration: loaderRoot.morphDuration * 4
         loops: Animation.Infinite
-        running: loaderRoot.running && !loaderRoot.reduceMotion
+        running: loaderRoot.running
     }
 
     // Continuous slow ambient spin (360 degrees over 12 seconds)
@@ -60,12 +55,11 @@ Item {
         to: 360.0
         duration: 12000
         loops: Animation.Infinite
-        running: loaderRoot.running && !loaderRoot.reduceMotion
+        running: loaderRoot.running
     }
 
     // 90-degree step pulse rotation with Easing.OutBack spring overshoot
     readonly property real pulseAngle: {
-        if (loaderRoot.reduceMotion) return 0.0;
         var p = loaderRoot.morphProgress % 4.0;
         if (p < 0) p += 4.0;
         var idx = Math.floor(p);
@@ -80,21 +74,10 @@ Item {
     }
 
     // Elastic breathing scale
-    scale: loaderRoot.reduceMotion
-        ? 1.0
-        : (1.0 + 0.045 * Math.sin(((loaderRoot.morphProgress % 1.0) < 0 ? 0 : (loaderRoot.morphProgress % 1.0)) * Math.PI))
+    scale: 1.0 + 0.045 * Math.sin(((loaderRoot.morphProgress % 1.0) < 0 ? 0 : (loaderRoot.morphProgress % 1.0)) * Math.PI)
 
     function updateMorphGeometry() {
         if (!canvas) return;
-        if (loaderRoot.reduceMotion) {
-            canvas.b0 = 0.92;
-            canvas.b4 = 0.0;
-            canvas.b8 = 0.0;
-            canvas.b12 = 0.0;
-            canvas.requestPaint();
-            return;
-        }
-
         var p = loaderRoot.morphProgress % 4.0;
         if (p < 0) p += 4.0;
         var idxFrom = Math.floor(p);

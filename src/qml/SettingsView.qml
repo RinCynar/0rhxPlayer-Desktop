@@ -928,8 +928,8 @@ Item {
 
                                     Behavior on scale {
                                         NumberAnimation {
-                                            duration: Theme.reduceMotion ? 0 : 200
-                                            easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutBack
+                                            duration: 200
+                                            easing.type: Easing.OutBack
                                             easing.overshoot: 1.25
                                         }
                                     }
@@ -1254,32 +1254,6 @@ Item {
                         }
                     }
 
-                    // Reduce Motion Toggle (Task 23.3)
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        ColumnLayout {
-                            spacing: 2
-                            Text {
-                                text: qsTr("Reduce Motion")
-                                font.pixelSize: 13
-                                font.bold: true
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                text: qsTr("Minimize animations and transitions across the interface")
-                                font.pixelSize: 11
-                                color: Theme.textMuted
-                            }
-                        }
-                        Item { Layout.fillWidth: true }
-                        M3Switch {
-                            checked: ConfigManager.reduceMotion
-                            onToggled: function(c) {
-                                ConfigManager.setReduceMotion(c);
-                            }
-                        }
-                    }
                 }
             }
 
@@ -2092,8 +2066,8 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 180 } }
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.reduceMotion ? 0 : 200
-                easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutBack
+                duration: 200
+                easing.type: Easing.OutBack
                 easing.overshoot: 1.2
             }
         }

@@ -39,8 +39,8 @@ Item {
         }
         Behavior on scale {
             NumberAnimation {
-                duration: Theme.reduceMotion ? 0 : 200
-                easing.type: Theme.reduceMotion ? Easing.Linear : Easing.OutBack
+                duration: 200
+                easing.type: Easing.OutBack
                 easing.overshoot: 1.25
             }
         }

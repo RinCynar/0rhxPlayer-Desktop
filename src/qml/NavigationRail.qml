@@ -50,7 +50,6 @@ Rectangle {
     }
 
     Behavior on animatedRailWidth {
-        enabled: !Theme.reduceMotion
         SpringAnimation {
             spring: 5.0
             damping: 0.5
@@ -125,8 +124,8 @@ Rectangle {
 
                     Behavior on x {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                            duration: 250
+                            easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                             easing.overshoot: 1.15
                         }
                     }
@@ -136,8 +135,8 @@ Rectangle {
 
                     Behavior on scale {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 120
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (toggleMouse.pressed ? Easing.OutQuad : Easing.OutBack)
+                            duration: 120
+                            easing.type: (toggleMouse.pressed ? Easing.OutQuad : Easing.OutBack)
                             easing.overshoot: 1.2
                         }
                     }
@@ -200,15 +199,15 @@ Rectangle {
 
                     Behavior on width {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 250
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                            duration: 250
+                            easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                             easing.overshoot: 1.15
                         }
                     }
                     Behavior on scale {
                         NumberAnimation {
-                            duration: Theme.reduceMotion ? 0 : 120
-                            easing.type: Theme.reduceMotion ? Easing.Linear : (penMouse.pressed ? Easing.OutQuad : Easing.OutBack)
+                            duration: 120
+                            easing.type: (penMouse.pressed ? Easing.OutQuad : Easing.OutBack)
                             easing.overshoot: 1.2
                         }
                     }
@@ -266,8 +265,8 @@ Rectangle {
 
         Behavior on width {
             NumberAnimation {
-                duration: Theme.reduceMotion ? 0 : 250
-                easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                duration: 250
+                easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                 easing.overshoot: 1.15
             }
         }
@@ -282,22 +281,22 @@ Rectangle {
 
             Behavior on width {
                 NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : 250
-                    easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                    duration: 250
+                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                     easing.overshoot: 1.15
                 }
             }
             Behavior on height {
                 NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : 250
-                    easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                    duration: 250
+                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                     easing.overshoot: 1.15
                 }
             }
             Behavior on radius {
                 NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : 250
-                    easing.type: Theme.reduceMotion ? Easing.Linear : (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
+                    duration: 250
+                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
                     easing.overshoot: 1.15
                 }
             }
@@ -312,8 +311,8 @@ Rectangle {
             scale: navMouse.pressed ? 0.96 : 1.0
             Behavior on scale {
                 NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : 200
-                    easing.type: Theme.reduceMotion ? Easing.Linear : (navMouse.pressed ? Easing.OutQuad : Easing.OutBack)
+                    duration: 200
+                    easing.type: (navMouse.pressed ? Easing.OutQuad : Easing.OutBack)
                     easing.overshoot: 1.25
                 }
             }

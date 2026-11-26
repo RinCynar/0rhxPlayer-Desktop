@@ -122,8 +122,8 @@ Rectangle {
 
             Behavior on Layout.preferredWidth {
                 NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : 250
-                    easing.type: Theme.reduceMotion ? Easing.Linear : (playerBar.isNowPlayingOpen ? Easing.OutCubic : Easing.OutBack)
+                    duration: 250
+                    easing.type: (playerBar.isNowPlayingOpen ? Easing.OutCubic : Easing.OutBack)
                     easing.overshoot: 1.15
                 }
             }
@@ -487,8 +487,8 @@ Rectangle {
 
                 Behavior on scale {
                     NumberAnimation {
-                        duration: Theme.reduceMotion ? 0 : 200
-                        easing.type: Theme.reduceMotion ? Easing.Linear : (playMouse.pressed ? Easing.OutQuad : Easing.OutBack)
+                        duration: 200
+                        easing.type: (playMouse.pressed ? Easing.OutQuad : Easing.OutBack)
                         easing.overshoot: 1.25
                     }
                 }
