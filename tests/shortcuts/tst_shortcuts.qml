@@ -24,13 +24,14 @@ TestCase {
             'readonly property var activeFocusItem: window.Window.window.activeFocusItem; ' +
             'property bool isNowPlayingOpen: false; ' +
             'property alias audio: audioMock; ' +
-            'property alias field: field; property alias button: button; property alias plain: plain; ' +
+            'property alias field: field; property alias button: button; property alias slider: slider; property alias plain: plain; ' +
             'property int clicks: 0; ' +
             'QtObject { id: audioMock; property int playbackState: 0; property int durationMs: 30000; ' +
             'property int positionMs: 10000; property real volume: 0.5; ' +
             'function pause() { playbackState = 0 } function resume() { playbackState = 1 } ' +
             'function seek(value) { positionMs = value } } ' +
-            'Item { id: plain; focus: true } TextInput { id: field } ' +
+            'Item { id: plain; focus: true } TextInput { id: field; width: 120 } ' +
+            'Slider { id: slider; from: 0; to: 100; value: 50; activeFocusOnTab: true } ' +
             'Components.M3Button { id: button; onClicked: window.clicks++ } ' + declarations + ' }'
         subject = Qt.createQmlObject(qml, test, "ShortcutSubject")
         verify(subject !== null)
@@ -71,6 +72,11 @@ TestCase {
     function test_editableFocus() {
         subject.field.forceActiveFocus()
         verify(subject.field.activeFocus)
+        subject.field.text = ""
+        keyClick(Qt.Key_A)
+        compare(subject.field.text, "a")
+        subject.field.text = ""
+        subject.field.cursorPosition = 0
         keyClick(Qt.Key_Space); keyClick(Qt.Key_Left); keyClick(Qt.Key_Right)
         keyClick(Qt.Key_Up); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return); keyClick(Qt.Key_Enter)
         compare(subject.audio.playbackState, 0)
@@ -86,5 +92,18 @@ TestCase {
         compare(subject.clicks, 2)
         compare(subject.audio.playbackState, 0)
         compare(subject.isNowPlayingOpen, false)
+    }
+
+    function test_focusedSliderKeepsArrowBehavior() {
+        subject.slider.value = 50
+        subject.slider.forceActiveFocus()
+        verify(subject.slider.activeFocus)
+        keyClick(Qt.Key_Right)
+        verify(subject.slider.value > 50)
+        compare(subject.audio.positionMs, 10000)
+        compare(subject.audio.volume, 0.5)
+        keyClick(Qt.Key_Up)
+        verify(subject.slider.value > 50)
+        compare(subject.audio.volume, 0.5)
     }
 }

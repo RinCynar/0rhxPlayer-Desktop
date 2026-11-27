@@ -253,7 +253,7 @@ ApplicationWindow {
             if (item instanceof TextInput || item instanceof TextEdit || item instanceof TextArea ||
                     (typeof item.editable === "boolean" && item.editable))
                 return false;
-            if (respectControls && item.activeFocusOnTab)
+            if (item.activeFocusOnTab)
                 return false;
             item = item.parent;
         }
