@@ -121,11 +121,21 @@ Item {
         if (isOpen && root.hasLyrics && AudioEngine.lyrics.activeIndex >= 0) {
             lyricsList.userInteracting = false;
             lyricSpringAnim.stop();
-            lyricsList.positionViewAtIndex(AudioEngine.lyrics.activeIndex, ListView.Center);
             lyricsList.currentIndex = AudioEngine.lyrics.activeIndex;
+            root.scrollToActiveLine(true);
         } else if (!isOpen) {
             lyricSpringAnim.stop();
             scrollResumeTimer.stop();
+        }
+    }
+
+    // After the panel's bounded spring settles, re-center the active line to the
+    // standard alignment. The initial open positioning can be computed against a
+    // not-yet-settled delegate layout, which leaves the line offset; this corrects
+    // it so the active line settles at the normal position without a later scroll.
+    onIsFullyExpandedChanged: {
+        if (isFullyExpanded && root.hasLyrics && AudioEngine.lyrics.activeIndex >= 0 && !lyricsList.userInteracting) {
+            root.scrollToActiveLine(true);
         }
     }
 
