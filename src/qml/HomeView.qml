@@ -431,29 +431,17 @@ ScrollView {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 16
 
-                    Rectangle {
+                    // Avatar in a restrained 12-sided cookie container
+                    M3CookieImage {
+                        id: avatarCookie
+                        objectName: "avatarCookie"
                         width: 48
                         height: 48
-                        radius: 24
-                        color: Theme.surfaceContainerHigh
-                        clip: true
-
-                        RoundedImage {
-                            anchors.fill: parent
-                            sourceSize: Qt.size(48, 48)
-                            radius: 24
-                            visible: ConfigManager.avatar !== ""
-                            source: ConfigManager.avatar
-                        }
-
-                        SvgIcon {
-                            anchors.centerIn: parent
-                            width: 24
-                            height: 24
-                            visible: ConfigManager.avatar === ""
-                            source: "qrc:/assets/icons/person.svg"
-                            color: Theme.primary
-                        }
+                        source: ConfigManager.avatar
+                        fallbackColor: Theme.surfaceContainerHigh
+                        fallbackIcon: "qrc:/assets/icons/person.svg"
+                        fallbackIconColor: Theme.primary
+                        fallbackIconSize: 24
 
                         MouseArea {
                             anchors.fill: parent
