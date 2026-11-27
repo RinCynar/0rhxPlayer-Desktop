@@ -123,10 +123,11 @@ Rectangle {
                     x: root.isCollapsed ? Math.round((72 - width) / 2) : (parent.width - width - 20)
 
                     Behavior on x {
-                        NumberAnimation {
-                            duration: 250
-                            easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                            easing.overshoot: 1.15
+                        SpringAnimation {
+                            spring: 170.0
+                            damping: 26.0
+                            mass: 1.0
+                            epsilon: 0.25
                         }
                     }
 
@@ -198,10 +199,11 @@ Rectangle {
                     scale: penMouse.pressed ? 0.96 : 1.0
 
                     Behavior on width {
-                        NumberAnimation {
-                            duration: 250
-                            easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                            easing.overshoot: 1.15
+                        SpringAnimation {
+                            spring: 170.0
+                            damping: 26.0
+                            mass: 1.0
+                            epsilon: 0.25
                         }
                     }
                     Behavior on scale {
@@ -264,10 +266,11 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
 
         Behavior on width {
-            NumberAnimation {
-                duration: 250
-                easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                easing.overshoot: 1.15
+            SpringAnimation {
+                spring: 170.0
+                damping: 26.0
+                mass: 1.0
+                epsilon: 0.25
             }
         }
 
@@ -280,24 +283,27 @@ Rectangle {
             radius: root.isCollapsed ? 16 : 20
 
             Behavior on width {
-                NumberAnimation {
-                    duration: 250
-                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                    easing.overshoot: 1.15
+                SpringAnimation {
+                    spring: 170.0
+                    damping: 26.0
+                    mass: 1.0
+                    epsilon: 0.25
                 }
             }
             Behavior on height {
-                NumberAnimation {
-                    duration: 250
-                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                    easing.overshoot: 1.15
+                SpringAnimation {
+                    spring: 170.0
+                    damping: 26.0
+                    mass: 1.0
+                    epsilon: 0.25
                 }
             }
             Behavior on radius {
-                NumberAnimation {
-                    duration: 250
-                    easing.type: (root.isCollapsed ? Easing.OutCubic : Easing.OutBack)
-                    easing.overshoot: 1.15
+                SpringAnimation {
+                    spring: 170.0
+                    damping: 26.0
+                    mass: 1.0
+                    epsilon: 0.25
                 }
             }
 
@@ -329,7 +335,12 @@ Rectangle {
                 color: navItem.isSelected ? Theme.colorOnPrimary : (navMouse.containsMouse ? Theme.textPrimary : Theme.iconNeutral)
 
                 Behavior on x {
-                    NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic }
+                    SpringAnimation {
+                        spring: 170.0
+                        damping: 26.0
+                        mass: 1.0
+                        epsilon: 0.25
+                    }
                 }
 
                 transformOrigin: Item.Center

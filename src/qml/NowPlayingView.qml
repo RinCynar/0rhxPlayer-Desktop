@@ -108,11 +108,12 @@ Item {
     visible: isOpen || yAnim.running
 
     Behavior on y {
-        NumberAnimation {
+        SpringAnimation {
             id: yAnim
-            duration: (root.isOpen ? 380 : 320)
-            easing.type: !root.isOpen ? Easing.OutCubic : Easing.OutBack
-            easing.overshoot: 1.12
+            spring: 170.0
+            damping: 26.0
+            mass: 1.0
+            epsilon: 0.25
         }
     }
 
@@ -177,13 +178,14 @@ Item {
     }
 
     // 100% Solid Flat dark background (Strictly Flat M3: no blur, no gradient masks)
-    // Extended downwards (+120px) to prevent bottom reveal during OutBack overshoot bounce
+    // Sized exactly to the panel height: the bounded spring on y has no overshoot,
+    // so no extra downward margin is needed to hide a bounce.
     Rectangle {
         id: bgRect
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: parent.height + 120
+        height: parent.height
         color: Theme.surface
 
         // Event barrier: Absorb all clicks and pointer interactions to prevent click-through to underlying views
