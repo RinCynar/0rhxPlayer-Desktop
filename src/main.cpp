@@ -1,4 +1,4 @@
-#include <QApplication>
+﻿#include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlProperty>
@@ -199,6 +199,237 @@ int main(int argc, char *argv[])
 #endif
     BootProfiler::instance().mark("QSG Render Loop Config");
 
+    // ------------------------------------------------------------------------
+    // P37-T5: Lyrics fallback chain test. Runs before QApplication construction
+    // because LyricModel is pure QtCore (QAbstractListModel, QFile,
+    // QXmlStreamReader) and needs no GUI, window, or audio subsystem. This also
+    // avoids the GUI platform plugin, which can hang in headless environments.
+    // Resolves: embedded word/line -> embedded TTML -> same-name external LRC
+    // -> explicit no-lyrics, and verifies precedence and malformed handling.
+    // ------------------------------------------------------------------------
+    bool hasT5Arg = false;
+    for (int i = 1; i < argc; ++i) {
+        if (QString::fromLocal8Bit(argv[i]) == QLatin1String("--test-p37-t5")) {
+            hasT5Arg = true;
+            break;
+        }
+    }
+    if (hasT5Arg) {
+        fprintf(stderr, "=== Testing P37-T5: Lyrics Fallback Chain ===\n"); fflush(stderr);
+
+        bool pass = true;
+        auto fail = [&](const QString &msg) {
+            fprintf(stderr, "[Test-P37-T5] %s\n", qPrintable(msg)); fflush(stderr);
+            pass = false;
+        };
+
+        const QString tempDir = QDir::tempPath() + QStringLiteral("/p37_t5_lyrics");
+        QDir().mkpath(tempDir);
+
+        // Build a minimal ID3v2.3 file carrying a USLT tag with the given text.
+        auto buildId3UsltFile = [](const QString &text) -> QByteArray {
+            QByteArray payload;
+            payload.append(static_cast<char>(0x00)); // encoding: ISO-1 Latin1
+            payload.append("eng"); // language code
+            payload.append(static_cast<char>(0x00)); // empty description (null-terminated)
+            payload.append(text.toLatin1());
+
+            QByteArray frame;
+            frame.append("USLT");
+            const qint64 sz = payload.size();
+            frame.append(static_cast<char>((sz >> 24) & 0xFF));
+            frame.append(static_cast<char>((sz >> 16) & 0xFF));
+            frame.append(static_cast<char>((sz >> 8) & 0xFF));
+            frame.append(static_cast<char>(sz & 0xFF));
+            frame.append(static_cast<char>(0x00)); // flags
+            frame.append(static_cast<char>(0x00));
+            frame.append(payload);
+
+            const qint64 tagSize = frame.size();
+            QByteArray header;
+            header.append("ID3");
+            header.append(static_cast<char>(0x03)); // version 2.3
+            header.append(static_cast<char>(0x00));
+            header.append(static_cast<char>(0x00)); // flags
+            header.append(static_cast<char>((tagSize >> 21) & 0x7F));
+            header.append(static_cast<char>((tagSize >> 14) & 0x7F));
+            header.append(static_cast<char>((tagSize >> 7) & 0x7F));
+            header.append(static_cast<char>(tagSize & 0x7F));
+
+            QByteArray data = header + frame;
+            data.append(static_cast<char>(0xFF)); // plausible MPEG frame
+            data.append(static_cast<char>(0xFB));
+            data.append(static_cast<char>(0x90));
+            data.append(static_cast<char>(0x00));
+            return data;
+        };
+
+        auto writeFile = [](const QString &path, const QByteArray &bytes) {
+            QFile f(path);
+            if (!f.open(QIODevice::WriteOnly)) return false;
+            f.write(bytes);
+            return true;
+        };
+
+        LyricModel model;
+
+        // 1. Embedded word/line lyrics (ID3 USLT carrying LRC word timing).
+        {
+            const QString lrc = QStringLiteral("[00:01.00]hello <00:01.20>world\n[00:03.00]foo <00:03.20>bar\n");
+            const QString path = tempDir + "/embedded_word.mp3";
+            if (!writeFile(path, buildId3UsltFile(lrc))) {
+                fail("Test1: cannot write fixture");
+            } else {
+                model.loadLyrics(path);
+                if (!model.hasLyrics()) {
+                    fail("Test1: embedded word/line lyrics not detected");
+                } else {
+                    if (model.count() != 2) fail(QStringLiteral("Test1: expected 2 lines, got") + QString::number(model.count()));
+                    if (!model.hasWords(0)) fail("Test1: line 0 should have word timing");
+                    if (model.fromExternalFallback()) fail("Test1: must not be reported as external fallback");
+                }
+            }
+        }
+
+        // 2. Embedded TTML (raw TTML bytes in the file).
+        {
+            const QString ttml = QStringLiteral(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                "<tt xmlns=\"http://www.w3.org/ns/ttml\" frameRate=\"25\">"
+                "<body><div>"
+                "<p begin=\"00:00:01.000\" end=\"00:00:04.000\">hello <s begin=\"00:00:01.200\" end=\"00:00:01.600\">world</s></p>"
+                "<p begin=\"00:00:05.000\" end=\"00:00:08.000\">foo <s begin=\"00:00:05.200\" end=\"00:00:05.600\">bar</s></p>"
+                "</div></body></tt>");
+            const QString path = tempDir + "/embedded_ttml.m4a";
+            if (!writeFile(path, ttml.toUtf8())) {
+                fail("Test2: cannot write fixture");
+            } else {
+                model.loadLyrics(path);
+                if (!model.hasLyrics()) {
+                    fail("Test2: embedded TTML not detected");
+                } else {
+                    if (model.count() != 2) fail(QStringLiteral("Test2: expected 2 lines, got") + QString::number(model.count()));
+                    if (!model.hasWords(0)) fail("Test2: line 0 should have word timing");
+                    if (model.fromExternalFallback()) fail("Test2: must not be reported as external fallback");
+                }
+            }
+        }
+
+        // 3. Precedence: embedded word/line beats same-name external LRC.
+        {
+            const QString embedded = QStringLiteral("[00:01.00]embedded alpha\n[00:02.00]embedded beta\n");
+            const QString external = QStringLiteral("[00:00.00]external line\n");
+            const QString base = tempDir + "/prec_word";
+            writeFile(base + ".mp3", buildId3UsltFile(embedded));
+            writeFile(base + ".lrc", external.toUtf8());
+
+            model.loadLyrics(base + ".mp3");
+            if (!model.hasLyrics()) {
+                fail("Test3: embedded word/line did not win precedence");
+            } else {
+                const QString text0 = model.data(model.index(0), LyricModel::TextRole).toString();
+                if (text0.contains(QStringLiteral("external"))) {
+                    fail("Test3: external LRC incorrectly took precedence over embedded");
+                } else if (!text0.contains(QStringLiteral("embedded"))) {
+                    fail(QStringLiteral("Test3: unexpected line0 text:") + text0);
+                }
+                if (model.fromExternalFallback()) fail("Test3: embedded source must not be flagged as external fallback");
+            }
+        }
+
+        // 4. Precedence: embedded TTML beats same-name external LRC.
+        {
+            const QString ttml = QStringLiteral(
+                "<tt frameRate=\"25\"><body><div>"
+                "<p begin=\"00:00:01.000\" end=\"00:00:04.000\">embedded ttml alpha</p>"
+                "</div></body></tt>");
+            const QString external = QStringLiteral("[00:00.00]external line\n");
+            const QString base = tempDir + "/prec_ttml";
+            writeFile(base + ".m4a", ttml.toUtf8());
+            writeFile(base + ".lrc", external.toUtf8());
+
+            model.loadLyrics(base + ".m4a");
+            if (!model.hasLyrics()) {
+                fail("Test4: embedded TTML did not win precedence");
+            } else {
+                const QString text0 = model.data(model.index(0), LyricModel::TextRole).toString();
+                if (text0.contains(QStringLiteral("external"))) {
+                    fail("Test4: external LRC incorrectly took precedence over embedded TTML");
+                } else if (!text0.contains(QStringLiteral("embedded ttml"))) {
+                    fail(QStringLiteral("Test4: unexpected line0 text:") + text0);
+                }
+                if (model.fromExternalFallback()) fail("Test4: embedded TTML must not be flagged as external fallback");
+            }
+        }
+
+        // 5. External LRC fallback when no embedded source exists.
+        {
+            const QString external = QStringLiteral("[00:01.00]external fallback line\n");
+            const QString base = tempDir + "/ext_only";
+            writeFile(base + ".flac", QByteArray("NOTAUDIO"));
+            writeFile(base + ".lrc", external.toUtf8());
+
+            model.loadLyrics(base + ".flac");
+            if (!model.hasLyrics()) {
+                fail("Test5: external LRC fallback not used");
+            } else {
+                if (!model.fromExternalFallback()) fail("Test5: external fallback not flagged");
+                const QString text0 = model.data(model.index(0), LyricModel::TextRole).toString();
+                if (!text0.contains(QStringLiteral("external fallback"))) {
+                    fail(QStringLiteral("Test5: unexpected line0 text:") + text0);
+                }
+            }
+        }
+
+        // 6. Missing external LRC and no embedded source -> no lyrics, no crash.
+        {
+            const QString base = tempDir + "/no_lyrics";
+            writeFile(base + ".flac", QByteArray("NOTAUDIO"));
+
+            model.loadLyrics(base + ".flac");
+            if (model.hasLyrics()) fail("Test6: should have no lyrics when sources are absent");
+            if (model.count() != 0) fail("Test6: count should be 0 when no lyrics");
+        }
+
+        // 7. Malformed embedded ID3 must not crash and falls through.
+        {
+            const QString base = tempDir + "/malformed_id3";
+            QByteArray bad;
+            bad.append("ID3");
+            bad.append(static_cast<char>(0x03));
+            bad.append(static_cast<char>(0x00));
+            bad.append(static_cast<char>(0x00));
+            bad.append(static_cast<char>(0x00)); // syncsafe tag size 0
+            bad.append(static_cast<char>(0x00));
+            bad.append(static_cast<char>(0x00));
+            bad.append(static_cast<char>(0x00));
+            bad.append(QByteArray(8, '\0'));
+            writeFile(base + ".mp3", bad);
+
+            model.loadLyrics(base + ".mp3");
+            if (model.hasLyrics()) fail("Test7: malformed ID3 should yield no lyrics");
+        }
+
+        // 8. Malformed TTML via direct API must not crash.
+        {
+            model.loadTtmlContent(QStringLiteral("<tt><body><p begin=\"bad\">oops<s"));
+            fprintf(stderr, "[Test-P37-T5] malformed TTML parsed without crash, lines: %d\n", model.count()); fflush(stderr);
+        }
+
+        // 9. Explicit no-lyrics state after clear.
+        {
+            model.clear();
+            if (model.hasLyrics()) fail("Test9: clear should produce explicit no-lyrics state");
+            if (model.count() != 0) fail("Test9: count should be 0 after clear");
+        }
+
+        // Cleanup fixtures.
+        QDir(tempDir).removeRecursively();
+
+        fprintf(stderr, "=== P37-T5 Lyrics Fallback Chain Test Result: %s ===\n", pass ? "PASSED" : "FAILED"); fflush(stderr);
+        return pass ? 0 : 1;
+    }
+
     // High DPI scaling is enabled by default in Qt 6
     QApplication app(argc, argv);
     app.setApplicationName("0rhxPlayer");
@@ -211,7 +442,6 @@ int main(int argc, char *argv[])
     PathManager::instance()->ensureDirsExist();
     qInstallMessageHandler(customLogHandler);
     BootProfiler::instance().mark("PathManager & Dirs Ensure");
-
     // ------------------------------------------------------------------------
     // Step 2: Load Noto Sans CJK SC / JP fonts and set as default font
     // ------------------------------------------------------------------------
@@ -577,7 +807,7 @@ int main(int argc, char *argv[])
         TrackItem t2;
         t2.path = "C:/Music/Beta.mp3";
         t2.title = "Sayonara Hatsukoi (feat. Megurine Luka)";
-        t2.artist = "crafTUNER/巡音ルカ";
+        t2.artist = "crafTUNER/å·¡éŸ³ãƒ«ã‚«";
         t2.album = "Azuressence";
         t2.durationMs = 203000;
         t2.format = "MP3";
@@ -711,7 +941,7 @@ int main(int argc, char *argv[])
         TrackItem t2;
         t2.path = "C:/Music/Beta.mp3";
         t2.title = "Sayonara Hatsukoi (feat. Megurine Luka)";
-        t2.artist = "crafTUNER/巡音ルカ";
+        t2.artist = "crafTUNER/å·¡éŸ³ãƒ«ã‚«";
         t2.album = "Azuressence";
         t2.durationMs = 203000;
         t2.format = "MP3";
@@ -958,7 +1188,7 @@ int main(int argc, char *argv[])
         QString zhAlbums = QCoreApplication::translate("LibraryView", "Albums");
         QString zhPlayAll = QCoreApplication::translate("LibraryView", "Play All");
         qInfo() << "[Test] Chinese Tracks:" << zhTracks << "Titles:" << zhTitles << "Albums:" << zhAlbums << "Play All:" << zhPlayAll;
-        if (zhTracks != QString::fromUtf8("单曲") || zhTitles != QString::fromUtf8("单曲") || zhAlbums != QString::fromUtf8("专辑") || zhPlayAll != QString::fromUtf8("播放全部")) {
+        if (zhTracks != QString::fromUtf8("å•æ›²") || zhTitles != QString::fromUtf8("å•æ›²") || zhAlbums != QString::fromUtf8("ä¸“è¾‘") || zhPlayAll != QString::fromUtf8("æ’­æ”¾å…¨éƒ¨")) {
             pass = false;
         }
 
@@ -968,7 +1198,7 @@ int main(int argc, char *argv[])
         QString jaAlbums = QCoreApplication::translate("LibraryView", "Albums");
         QString jaPlayAll = QCoreApplication::translate("LibraryView", "Play All");
         qInfo() << "[Test] Japanese Tracks:" << jaTracks << "Titles:" << jaTitles << "Albums:" << jaAlbums << "Play All:" << jaPlayAll;
-        if (jaTracks != QString::fromUtf8("曲") || jaTitles != QString::fromUtf8("曲") || jaAlbums != QString::fromUtf8("アルバム") || jaPlayAll != QString::fromUtf8("すべて再生")) {
+        if (jaTracks != QString::fromUtf8("æ›²") || jaTitles != QString::fromUtf8("æ›²") || jaAlbums != QString::fromUtf8("ã‚¢ãƒ«ãƒãƒ ") || jaPlayAll != QString::fromUtf8("ã™ã¹ã¦å†ç”Ÿ")) {
             pass = false;
         }
 
@@ -1161,7 +1391,7 @@ int main(int argc, char *argv[])
         // QString zhNoRes = QCoreApplication::translate("SearchView", "No Results");
         // QString zhHist = QCoreApplication::translate("SearchView", "Search History");
         // qInfo() << "[Test] Chinese Search:" << zhSearch << "No Results:" << zhNoRes << "History:" << zhHist;
-        // if (zhSearch != QString::fromUtf8("搜索") || zhNoRes != QString::fromUtf8("无匹配结果") || zhHist != QString::fromUtf8("搜索历史")) {
+        // if (zhSearch != QString::fromUtf8("æœç´¢") || zhNoRes != QString::fromUtf8("æ— åŒ¹é…ç»“æžœ") || zhHist != QString::fromUtf8("æœç´¢åŽ†å²")) {
         //     qWarning() << "[Test] Chinese search translations mismatch";
         //     pass = false;
         // }
@@ -1171,7 +1401,7 @@ int main(int argc, char *argv[])
         // QString jaNoRes = QCoreApplication::translate("SearchView", "No Results");
         // QString jaHist = QCoreApplication::translate("SearchView", "Search History");
         // qInfo() << "[Test] Japanese Search:" << jaSearch << "No Results:" << jaNoRes << "History:" << jaHist;
-        // if (jaSearch != QString::fromUtf8("検索") || jaNoRes != QString::fromUtf8("検索结果なし") || jaHist != QString::fromUtf8("検索履歴")) {
+        // if (jaSearch != QString::fromUtf8("æ¤œç´¢") || jaNoRes != QString::fromUtf8("æ¤œç´¢ç»“æžœãªã—") || jaHist != QString::fromUtf8("æ¤œç´¢å±¥æ­´")) {
         //     qWarning() << "[Test] Japanese search translations mismatch";
         //     pass = false;
         // }
@@ -1264,8 +1494,8 @@ int main(int argc, char *argv[])
         if (langCombo) {
             QVariantList list = langCombo->property("model").toList();
             QString zhLabel = list[0].toMap().value("label").toString();
-            bool zhOk = (zhLabel == QString::fromUtf8("跟随系统")) && (restoreAction->text() == QString::fromUtf8("显示主界面"));
-            qDebug() << "[Assert] Chinese 'System' -> '跟随系统':" << zhOk << "actual:" << zhLabel;
+            bool zhOk = (zhLabel == QString::fromUtf8("è·Ÿéšç³»ç»Ÿ")) && (restoreAction->text() == QString::fromUtf8("æ˜¾ç¤ºä¸»ç•Œé¢"));
+            qDebug() << "[Assert] Chinese 'System' -> 'è·Ÿéšç³»ç»Ÿ':" << zhOk << "actual:" << zhLabel;
             pass = pass && zhOk;
         }
 
@@ -1284,8 +1514,8 @@ int main(int argc, char *argv[])
         if (langCombo) {
             QVariantList list = langCombo->property("model").toList();
             QString jaLabel = list[0].toMap().value("label").toString();
-            bool jaOk = (jaLabel == QString::fromUtf8("システム")) && (restoreAction->text() == QString::fromUtf8("メイン画面を表示"));
-            qDebug() << "[Assert] Japanese 'System' -> 'システム':" << jaOk << "actual:" << jaLabel;
+            bool jaOk = (jaLabel == QString::fromUtf8("ã‚·ã‚¹ãƒ†ãƒ ")) && (restoreAction->text() == QString::fromUtf8("ãƒ¡ã‚¤ãƒ³ç”»é¢ã‚’è¡¨ç¤º"));
+            qDebug() << "[Assert] Japanese 'System' -> 'ã‚·ã‚¹ãƒ†ãƒ ':" << jaOk << "actual:" << jaLabel;
             pass = pass && jaOk;
         }
 
@@ -1903,11 +2133,11 @@ int main(int argc, char *argv[])
             QString zhNexts = QCoreApplication::translate("QueueView", "Nexts");
             qInfo() << "[Test] Chinese - Queue:" << zhQueue << "Empty:" << zhEmpty << "NoPlayed:" << zhNoPlayed
                     << "Played:" << zhPlayed << "Nexts:" << zhNexts;
-            if (zhQueue != QString::fromUtf8("播放队列") ||
-                zhEmpty != QString::fromUtf8("队列中暂无曲目") ||
-                zhNoPlayed != QString::fromUtf8("暂无已播放曲目") ||
-                zhPlayed != QString::fromUtf8("已播放") ||
-                zhNexts != QString::fromUtf8("即将播放")) {
+            if (zhQueue != QString::fromUtf8("æ’­æ”¾é˜Ÿåˆ—") ||
+                zhEmpty != QString::fromUtf8("é˜Ÿåˆ—ä¸­æš‚æ— æ›²ç›®") ||
+                zhNoPlayed != QString::fromUtf8("æš‚æ— å·²æ’­æ”¾æ›²ç›®") ||
+                zhPlayed != QString::fromUtf8("å·²æ’­æ”¾") ||
+                zhNexts != QString::fromUtf8("å³å°†æ’­æ”¾")) {
                 qWarning() << "[Test] Chinese QueueView translation mismatch!";
                 pass = false;
             }
@@ -1920,11 +2150,11 @@ int main(int argc, char *argv[])
             QString jaNexts = QCoreApplication::translate("QueueView", "Nexts");
             qInfo() << "[Test] Japanese - Queue:" << jaQueue << "Empty:" << jaEmpty << "NoPlayed:" << jaNoPlayed
                     << "Played:" << jaPlayed << "Nexts:" << jaNexts;
-            if (jaQueue != QString::fromUtf8("再生キュー") ||
-                jaEmpty != QString::fromUtf8("キューは空です") ||
-                jaNoPlayed != QString::fromUtf8("再生履歴はありません") ||
-                jaPlayed != QString::fromUtf8("再生済み") ||
-                jaNexts != QString::fromUtf8("次再生")) {
+            if (jaQueue != QString::fromUtf8("å†ç”Ÿã‚­ãƒ¥ãƒ¼") ||
+                jaEmpty != QString::fromUtf8("ã‚­ãƒ¥ãƒ¼ã¯ç©ºã§ã™") ||
+                jaNoPlayed != QString::fromUtf8("å†ç”Ÿå±¥æ­´ã¯ã‚ã‚Šã¾ã›ã‚“") ||
+                jaPlayed != QString::fromUtf8("å†ç”Ÿæ¸ˆã¿") ||
+                jaNexts != QString::fromUtf8("æ¬¡å†ç”Ÿ")) {
                 qWarning() << "[Test] Japanese QueueView translation mismatch!";
                 pass = false;
             }
@@ -1947,7 +2177,7 @@ int main(int argc, char *argv[])
             updateAppTranslation("zh");
             QString zhSearchSub = QCoreApplication::translate("SearchView", "Search tracks, artists, and albums");
             qInfo() << "[Test] Chinese SearchView subtitle:" << zhSearchSub;
-            if (zhSearchSub != QString::fromUtf8("搜索歌曲、歌手或专辑")) {
+            if (zhSearchSub != QString::fromUtf8("æœç´¢æ­Œæ›²ã€æ­Œæ‰‹æˆ–ä¸“è¾‘")) {
                 qWarning() << "[Test] Chinese SearchView subtitle translation mismatch!" << zhSearchSub;
                 pass = false;
             }
@@ -1955,7 +2185,7 @@ int main(int argc, char *argv[])
             updateAppTranslation("ja");
             QString jaSearchSub = QCoreApplication::translate("SearchView", "Search tracks, artists, and albums");
             qInfo() << "[Test] Japanese SearchView subtitle:" << jaSearchSub;
-            if (jaSearchSub != QString::fromUtf8("トラック、アーティスト、アルバムを検索")) {
+            if (jaSearchSub != QString::fromUtf8("ãƒˆãƒ©ãƒƒã‚¯ã€ã‚¢ãƒ¼ãƒ†ã‚£ã‚¹ãƒˆã€ã‚¢ãƒ«ãƒãƒ ã‚’æ¤œç´¢")) {
                 qWarning() << "[Test] Japanese SearchView subtitle translation mismatch!" << jaSearchSub;
                 pass = false;
             }
@@ -2130,7 +2360,7 @@ int main(int argc, char *argv[])
             QString zhPlTitle = QCoreApplication::translate("PlaylistsView", "Create Playlist");
             QString zhEqTitle = QCoreApplication::translate("EqualizerView", "Equalizer");
             qInfo() << "[Test] Chinese - PlTitle:" << zhPlTitle << "EqTitle:" << zhEqTitle;
-            if (zhPlTitle != QString::fromUtf8("新建歌单") || zhEqTitle != QString::fromUtf8("均衡器")) {
+            if (zhPlTitle != QString::fromUtf8("æ–°å»ºæ­Œå•") || zhEqTitle != QString::fromUtf8("å‡è¡¡å™¨")) {
                 qWarning() << "[Test] Chinese Playlists/EQ translations mismatch!";
                 pass = false;
             }
@@ -2139,7 +2369,7 @@ int main(int argc, char *argv[])
             QString jaPlTitle = QCoreApplication::translate("PlaylistsView", "Create Playlist");
             QString jaEqTitle = QCoreApplication::translate("EqualizerView", "Equalizer");
             qInfo() << "[Test] Japanese - PlTitle:" << jaPlTitle << "EqTitle:" << jaEqTitle;
-            if (jaPlTitle != QString::fromUtf8("プレイリストを作成") || jaEqTitle != QString::fromUtf8("イコライザー")) {
+            if (jaPlTitle != QString::fromUtf8("ãƒ—ãƒ¬ã‚¤ãƒªã‚¹ãƒˆã‚’ä½œæˆ") || jaEqTitle != QString::fromUtf8("ã‚¤ã‚³ãƒ©ã‚¤ã‚¶ãƒ¼")) {
                 qWarning() << "[Test] Japanese Playlists/EQ translations mismatch!";
                 pass = false;
             }

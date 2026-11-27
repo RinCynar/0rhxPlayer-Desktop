@@ -38,11 +38,17 @@ public:
 
     Q_INVOKABLE void loadLyrics(const QString &audioPath);
     Q_INVOKABLE void loadLrcContent(const QString &content);
+    Q_INVOKABLE void loadTtmlContent(const QString &content);
     Q_INVOKABLE void clear();
     Q_INVOKABLE void updatePosition(qint64 positionMs);
     Q_INVOKABLE qint64 getTimeMs(int index) const;
     Q_INVOKABLE bool hasWords(int index) const;
     Q_INVOKABLE QVariantList getWords(int index) const;
+
+    // True when the current lyrics were resolved from the same-name external
+    // LRC fallback rather than an embedded source. The audio stream worker uses
+    // this to let embedded OGG/APE lyrics take precedence over the fallback.
+    bool fromExternalFallback() const { return m_fromExternalFallback; }
 
 signals:
     void activeIndexChanged(int activeIndex);
@@ -53,11 +59,15 @@ signals:
 
 private:
     void parseLrcContent(const QString &content);
+    void parseTtmlContent(const QString &content);
     static QString extractEmbeddedLyrics(const QString &audioPath);
+    static QString extractEmbeddedTtml(const QString &audioPath);
     static QString readFileWithEncoding(const QString &filePath);
     static bool parseTimestamp(const QString &tag, double &seconds);
     static bool parseInlineTimestamp(const QString &tag, qint64 &timeMs);
+    static qint64 parseTtmlTime(const QString &expr, int frameRate);
     static QString stripInlineTags(const QString &str);
+    static bool isTtmlContent(const QString &content);
     static bool isLikelyTranslation(const QString &str);
     static bool isLikelyRomaji(const QString &str);
 
@@ -65,4 +75,5 @@ private:
     int m_activeIndex = -1;
     bool m_hasTranslation = false;
     qint64 m_currentPositionMs = 0;
+    bool m_fromExternalFallback = false;
 };

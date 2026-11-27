@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QRegularExpression>
+#include <QXmlStreamReader>
 #include <QDebug>
 #include <cmath>
 #include <algorithm>
@@ -89,6 +90,7 @@ QVariantList LyricModel::getWords(int index) const
 
 void LyricModel::clear()
 {
+    m_fromExternalFallback = false;
     if (m_lines.isEmpty()) {
         if (m_activeIndex != -1) {
             m_activeIndex = -1;
@@ -348,6 +350,130 @@ QString LyricModel::extractEmbeddedLyrics(const QString &audioPath)
 
     return QString();
 }
+
+// Scan the raw file bytes for an embedded TTML document. MP4/M4A text tracks
+// store TTML as sample bytes and tags may hold TTML XML, so a validated scan
+// covers every embedded TTML source without re-parsing the container format.
+// Malformed or absent content yields an empty string and never throws.
+QString LyricModel::extractEmbeddedTtml(const QString &audioPath)
+{
+    QFile file(audioPath);
+    if (!file.open(QIODevice::ReadOnly)) return QString();
+
+    QByteArray bytes = file.readAll();
+    file.close();
+    if (bytes.isEmpty()) return QString();
+
+    QList<int> positions;
+    int pos = 0;
+    while ((pos = bytes.indexOf("<?xml", pos)) != -1) {
+        positions.append(pos);
+        pos += 4;
+    }
+    pos = 0;
+    while ((pos = bytes.indexOf("<tt", pos)) != -1) {
+        // Only treat "<tt" as a root tag when a delimiter follows.
+        if (pos + 3 < bytes.size()) {
+            char c = bytes.at(pos + 3);
+            if (c == ' ' || c == '>' || c == ':' || c == '\t' || c == '/') {
+                positions.append(pos);
+            }
+        }
+        pos += 3;
+    }
+    std::sort(positions.begin(), positions.end());
+    positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
+
+    for (int p : positions) {
+        QByteArray candidate;
+        int end = bytes.indexOf("</tt", p);
+        if (end != -1) {
+            int gt = bytes.indexOf('>', end);
+            if (gt != -1) {
+                candidate = bytes.mid(p, gt + 1 - p);
+            }
+        }
+        if (candidate.isEmpty()) {
+            candidate = bytes.mid(p);
+        }
+        if (isTtmlContent(QString::fromUtf8(candidate))) {
+            return QString::fromUtf8(candidate);
+        }
+    }
+
+    return QString();
+}
+
+// Quick structural check that a string is a TTML document. The real validation
+// happens in parseTtmlContent, which safely ignores malformed XML.
+bool LyricModel::isTtmlContent(const QString &content)
+{
+    const QString t = content.trimmed();
+    if (t.isEmpty()) return false;
+    if (t.startsWith(QLatin1String("<?xml"))) {
+        return t.contains(QLatin1String("<tt")) && t.contains(QLatin1String("<p"));
+    }
+    if (t.startsWith(QLatin1String("<tt"))) {
+        return true;
+    }
+    return false;
+}
+
+// Parse a TTML time expression into milliseconds. Supports HH:MM:SS.mmm,
+// HH:MM:SS:fff (frames, using the given frame rate), MM:SS.mmm and SS.mmm.
+qint64 LyricModel::parseTtmlTime(const QString &expr, int frameRate)
+{
+    const QString e = expr.trimmed();
+    if (e.isEmpty()) return 0;
+
+    auto toMs = [](const QString &s) -> qint64 {
+        int dot = s.indexOf(QLatin1Char('.'));
+        bool ok = false;
+        if (dot < 0) {
+            return static_cast<qint64>(std::round(s.toDouble(&ok) * 1000.0));
+        }
+        double sec = s.left(dot).toDouble(&ok);
+        if (!ok) return 0;
+        QString fracStr = s.mid(dot + 1);
+        double frac = fracStr.toDouble(&ok);
+        if (!ok) return 0;
+        double scale = std::pow(10.0, fracStr.length());
+        return static_cast<qint64>(std::round((sec + frac / scale) * 1000.0));
+    };
+
+    const int colons = e.count(QLatin1Char(':'));
+    QStringList parts = e.split(QLatin1Char(':'));
+
+    if (colons == 3) {
+        // HH:MM:SS:fff (frames)
+        if (parts.size() != 4) return 0;
+        bool ok = false;
+        double hh = parts[0].toDouble(&ok); if (!ok) return 0;
+        double mm = parts[1].toDouble(&ok); if (!ok) return 0;
+        double ss = parts[2].toDouble(&ok); if (!ok) return 0;
+        double ff = parts[3].toDouble(&ok); if (!ok) return 0;
+        int fr = frameRate > 0 ? frameRate : 25;
+        return static_cast<qint64>(std::round((hh * 3600.0 + mm * 60.0 + ss) * 1000.0 + (ff * 1000.0 / fr)));
+    }
+    if (colons == 2) {
+        // HH:MM:SS.mmm
+        if (parts.size() != 3) return 0;
+        bool ok = false;
+        double hh = parts[0].toDouble(&ok); if (!ok) return 0;
+        double mm = parts[1].toDouble(&ok); if (!ok) return 0;
+        return static_cast<qint64>(std::round((hh * 3600.0 + mm * 60.0) * 1000.0)) + toMs(parts[2]);
+    }
+    if (colons == 1) {
+        // MM:SS.mmm
+        if (parts.size() != 2) return 0;
+        bool ok = false;
+        double mm = parts[0].toDouble(&ok); if (!ok) return 0;
+        return static_cast<qint64>(std::round(mm * 60.0 * 1000.0)) + toMs(parts[1]);
+    }
+    // SS.mmm
+    return toMs(e);
+}
+
 void LyricModel::loadLyrics(const QString &audioPath)
 {
     clear();
@@ -357,7 +483,32 @@ void LyricModel::loadLyrics(const QString &audioPath)
     QString dir = fi.absolutePath();
     QString base = fi.completeBaseName();
 
-    // 1. Try external .lrc files in same directory
+    // 1. Embedded word/line lyrics (ID3 USLT/ULT/TXXX, FLAC Vorbis comments).
+    //    TTML content found in a lyrics tag is skipped here and resolved in
+    //    step 2 so each embedded format is normalized by its own parser.
+    QString embedded = extractEmbeddedLyrics(audioPath);
+    if (!embedded.isEmpty() && !isTtmlContent(embedded)) {
+        parseLrcContent(embedded);
+        if (!m_lines.isEmpty()) {
+            qDebug() << "[LyricModel] Successfully loaded embedded word/line lyrics from:" << audioPath << "lines:" << m_lines.size();
+            return;
+        }
+    }
+
+    // 2. Embedded TTML (MP4/M4A text tracks, or a TTML lyrics tag).
+    QString ttml = extractEmbeddedTtml(audioPath);
+    if (ttml.isEmpty() && isTtmlContent(embedded)) {
+        ttml = embedded;
+    }
+    if (!ttml.isEmpty()) {
+        parseTtmlContent(ttml);
+        if (!m_lines.isEmpty()) {
+            qDebug() << "[LyricModel] Successfully loaded embedded TTML lyrics from:" << audioPath << "lines:" << m_lines.size();
+            return;
+        }
+    }
+
+    // 3. Same-name external LRC file in the audio directory.
     QStringList candidates;
     candidates << (base + ".lrc") << (base + ".LRC") << (base + ".Lrc")
                << (fi.fileName() + ".lrc") << (fi.fileName() + ".LRC");
@@ -368,6 +519,7 @@ void LyricModel::loadLyrics(const QString &audioPath)
             if (!content.isEmpty()) {
                 parseLrcContent(content);
                 if (!m_lines.isEmpty()) {
+                    m_fromExternalFallback = true;
                     qDebug() << "[LyricModel] Successfully loaded external lyrics from:" << p << "lines:" << m_lines.size();
                     return;
                 }
@@ -375,17 +527,8 @@ void LyricModel::loadLyrics(const QString &audioPath)
         }
     }
 
-    // 2. Try embedded tags in audio file (FLAC Vorbis, ID3v2 USLT/ULT)
-    QString embedded = extractEmbeddedLyrics(audioPath);
-    if (!embedded.isEmpty()) {
-        parseLrcContent(embedded);
-        if (!m_lines.isEmpty()) {
-            qDebug() << "[LyricModel] Successfully loaded embedded lyrics from:" << audioPath << "lines:" << m_lines.size();
-            return;
-        }
-    }
-
-    qDebug() << "[LyricModel] No lyrics found (external or embedded) for:" << audioPath;
+    // 4. Explicit no-lyrics state: the model stays cleared (hasLyrics == false).
+    qDebug() << "[LyricModel] No lyrics found (embedded or external) for:" << audioPath;
 }
 
 void LyricModel::loadLrcContent(const QString &content)
@@ -393,6 +536,13 @@ void LyricModel::loadLrcContent(const QString &content)
     if (content.trimmed().isEmpty()) return;
     clear();
     parseLrcContent(content);
+}
+
+void LyricModel::loadTtmlContent(const QString &content)
+{
+    if (content.trimmed().isEmpty()) return;
+    clear();
+    parseTtmlContent(content);
 }
 
 void LyricModel::updatePosition(qint64 positionMs)
@@ -679,6 +829,182 @@ void LyricModel::parseLrcContent(const QString &content)
     emit hasLyricsChanged();
     if (m_hasTranslation != hasTrans) {
         m_hasTranslation = hasTrans;
+        emit hasTranslationChanged();
+    }
+    emit activeIndexChanged(m_activeIndex);
+}
+
+// Normalize a TTML document into the same LyricItem presentation used by LRC:
+// each <p> becomes one line with timeMs/text, and <s>/<span> word spans become
+// the per-word timing used by timestamp highlighting. Malformed XML is parsed
+// up to the point of failure and never throws.
+void LyricModel::parseTtmlContent(const QString &content)
+{
+    struct TtmlSeg {
+        bool isWord = false;
+        QString text;
+        qint64 startMs = 0;
+        qint64 endMs = 0;
+    };
+
+    QXmlStreamReader reader(content.toUtf8());
+
+    QVector<LyricItem> result;
+    int frameRate = 25;
+
+    bool inP = false;
+    qint64 pBegin = 0;
+    qint64 pEnd = 0;
+    QVector<TtmlSeg> segs;
+    QString textBuf;
+    bool inWord = false;
+    QString wordText;
+    qint64 wordStart = 0;
+    qint64 wordEnd = 0;
+
+    auto flushTextBuf = [&]() {
+        if (!textBuf.isEmpty()) {
+            TtmlSeg seg;
+            seg.isWord = false;
+            seg.text = textBuf;
+            segs.append(seg);
+            textBuf.clear();
+        }
+    };
+
+    auto flushWord = [&]() {
+        if (!inWord) return;
+        if (!wordText.isEmpty()) {
+            TtmlSeg seg;
+            seg.isWord = true;
+            seg.text = wordText;
+            seg.startMs = wordStart;
+            seg.endMs = wordEnd;
+            segs.append(seg);
+        }
+        inWord = false;
+        wordText.clear();
+    };
+
+    auto finalizeP = [&]() {
+        flushWord();
+        flushTextBuf();
+        if (!inP) return;
+        inP = false;
+
+        bool hasWords = false;
+        for (const auto &s : segs) {
+            if (s.isWord) { hasWords = true; break; }
+        }
+
+        LyricItem item;
+        item.timeMs = pBegin;
+
+        if (!hasWords) {
+            QString text;
+            for (const auto &s : segs) text += s.text;
+            item.text = text.trimmed();
+            item.hasWords = false;
+        } else {
+            QVector<TtmlSeg> ordered;
+            qint64 prevEnd = pBegin;
+            for (int i = 0; i < segs.size(); ++i) {
+                TtmlSeg seg = segs[i];
+                if (seg.isWord) {
+                    if (seg.startMs <= 0) seg.startMs = prevEnd;
+                    qint64 nextStart = (i + 1 < segs.size() && segs[i + 1].isWord) ? segs[i + 1].startMs : pEnd;
+                    if (seg.endMs <= 0 || seg.endMs <= seg.startMs) seg.endMs = nextStart > seg.startMs ? nextStart : seg.startMs + 500;
+                    prevEnd = seg.endMs;
+                    ordered.append(seg);
+                } else {
+                    qint64 end = (i + 1 < segs.size() && segs[i + 1].isWord) ? segs[i + 1].startMs : pEnd;
+                    if (end <= prevEnd) end = prevEnd + 500;
+                    seg.startMs = prevEnd;
+                    seg.endMs = end;
+                    prevEnd = end;
+                    ordered.append(seg);
+                }
+            }
+            QString text;
+            for (const auto &s : ordered) text += s.text;
+            item.text = text.trimmed();
+            item.hasWords = true;
+            for (const auto &s : ordered) {
+                QVariantMap wm;
+                wm[QStringLiteral("text")] = s.text;
+                wm[QStringLiteral("startMs")] = s.startMs;
+                wm[QStringLiteral("endMs")] = s.endMs;
+                item.words.append(wm);
+            }
+        }
+
+        if (!item.text.isEmpty() || !item.words.isEmpty()) {
+            result.append(item);
+        }
+        segs.clear();
+    };
+
+    while (!reader.atEnd() && !reader.hasError()) {
+        reader.readNext();
+        if (reader.isStartElement()) {
+            const QString name = reader.name().toString();
+            if (name == QLatin1String("tt")) {
+                int fr = reader.attributes().value(QLatin1String("frameRate")).toInt();
+                if (fr > 0) frameRate = fr;
+            } else if (name == QLatin1String("p") && !inP) {
+                inP = true;
+                segs.clear();
+                textBuf.clear();
+                inWord = false;
+                wordText.clear();
+                pBegin = parseTtmlTime(reader.attributes().value(QLatin1String("begin")).toString(), frameRate);
+                pEnd = parseTtmlTime(reader.attributes().value(QLatin1String("end")).toString(), frameRate);
+                if (pEnd < pBegin) pEnd = pBegin;
+            } else if ((name == QLatin1String("s") || name == QLatin1String("span")) && inP) {
+                flushTextBuf();
+                inWord = true;
+                wordText.clear();
+                wordStart = parseTtmlTime(reader.attributes().value(QLatin1String("begin")).toString(), frameRate);
+                wordEnd = parseTtmlTime(reader.attributes().value(QLatin1String("end")).toString(), frameRate);
+                if (wordStart <= 0) wordStart = pBegin;
+                if (wordEnd <= 0) wordEnd = pEnd;
+            }
+        } else if (reader.isEndElement()) {
+            const QString name = reader.name().toString();
+            if (name == QLatin1String("s") || name == QLatin1String("span")) {
+                flushWord();
+            } else if (name == QLatin1String("p")) {
+                finalizeP();
+            } else if (name == QLatin1String("tt")) {
+                break;
+            }
+        } else if (reader.isCharacters() && inP) {
+            if (inWord) {
+                wordText += reader.text().toString();
+            } else {
+                textBuf += reader.text().toString();
+            }
+        }
+    }
+
+    // Finalize a trailing <p> that was not closed (malformed document).
+    if (inP) {
+        finalizeP();
+    }
+
+    std::stable_sort(result.begin(), result.end(), [](const LyricItem &a, const LyricItem &b) {
+        return a.timeMs < b.timeMs;
+    });
+
+    beginResetModel();
+    m_lines = result;
+    m_activeIndex = -1;
+    endResetModel();
+
+    emit countChanged();
+    emit hasLyricsChanged();
+    if (m_hasTranslation) {
+        m_hasTranslation = false;
         emit hasTranslationChanged();
     }
     emit activeIndexChanged(m_activeIndex);
