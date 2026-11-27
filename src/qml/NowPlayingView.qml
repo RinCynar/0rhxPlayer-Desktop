@@ -40,7 +40,7 @@ Item {
     function buildEnhancedLyricHtml(words, currentPos) {
         if (!words || words.length === 0) return "";
         var html = "";
-        var activeCol = "" + Qt.color(Theme.primary);
+        var activeCol = "" + Qt.color(Theme.textPrimary);
         var inactiveCol = "" + Qt.color(Theme.textMuted);
 
         for (var i = 0; i < words.length; ++i) {
