@@ -40,22 +40,15 @@ Item {
     }
 
     function resetAndApplySort() {
+        sortFieldCombo.currentValue = libraryRoot.activeSortField;
         if (selectedGroup || currentTab === "tracks" || currentTab === "titles") {
-            var key = ConfigManager.tracksSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortTracks(key);
+            LibraryManager.sortTracks(ConfigManager.tracksSort);
         } else if (currentTab === "albums") {
-            var key = ConfigManager.albumsSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortAlbums(key);
+            LibraryManager.sortAlbums(ConfigManager.albumsSort);
         } else if (currentTab === "artists") {
-            var key = ConfigManager.artistsSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortArtists(key);
+            LibraryManager.sortArtists(ConfigManager.artistsSort);
         } else if (currentTab === "folders") {
-            var key = ConfigManager.foldersSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortFolders(key);
+            LibraryManager.sortFolders(ConfigManager.foldersSort);
         }
     }
 
@@ -86,6 +79,53 @@ Item {
         var m = Math.floor(totalSec / 60);
         var s = totalSec % 60;
         return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function formatBitrate(kbps) {
+        if (!kbps || kbps <= 0) return "--";
+        return kbps + " kbps";
+    }
+
+    function formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return "--";
+        var units = ["B", "KB", "MB", "GB"];
+        var i = 0;
+        var v = bytes;
+        while (v >= 1024 && i < units.length - 1) {
+            v = v / 1024;
+            i++;
+        }
+        if (i === 0) return bytes + " B";
+        return (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10) + " " + units[i];
+    }
+
+    readonly property string activeTrackSortField: ConfigManager.tracksSortField
+
+    readonly property string activeSortField: {
+        if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+            var f = ConfigManager.tracksSortField;
+            var valid = ["title", "artist", "album", "date_modified", "duration", "bitrate", "size"];
+            return valid.indexOf(f) !== -1 ? f : "title";
+        } else if (libraryRoot.currentTab === "albums") {
+            var f = ConfigManager.albumsSortField;
+            var valid = ["album", "artist", "track_count"];
+            return valid.indexOf(f) !== -1 ? f : "album";
+        } else if (libraryRoot.currentTab === "artists") {
+            var f = ConfigManager.artistsSortField;
+            var valid = ["artist", "track_count"];
+            return valid.indexOf(f) !== -1 ? f : "artist";
+        } else {
+            var f = ConfigManager.foldersSortField;
+            var valid = ["folder", "track_count"];
+            return valid.indexOf(f) !== -1 ? f : "folder";
+        }
+    }
+
+    readonly property string activeSortDir: {
+        if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") return ConfigManager.tracksSortDir;
+        if (libraryRoot.currentTab === "albums") return ConfigManager.albumsSortDir;
+        if (libraryRoot.currentTab === "artists") return ConfigManager.artistsSortDir;
+        return ConfigManager.foldersSortDir;
     }
 
     function formatCount(cnt) {
@@ -297,71 +337,150 @@ Item {
                     RowLayout {
                         spacing: 10
 
-                        // Sorting ComboBox
-                        M3ComboBox {
-                            id: sortCombo
-                            implicitWidth: 190
-                            implicitHeight: 36
-                            currentValue: ConfigManager.tracksSort
-                            model: {
-                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                    return [
-                                        { value: "title_asc", label: qsTr("Title (A-Z)") },
-                                        { value: "title_desc", label: qsTr("Title (Z-A)") },
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "album_asc", label: qsTr("Album (A-Z)") },
-                                        { value: "album_desc", label: qsTr("Album (Z-A)") },
-                                        { value: "date_added_desc", label: qsTr("Date Added (New-Old)") },
-                                        { value: "date_added_asc", label: qsTr("Date Added (Old-New)") },
-                                        { value: "date_modified_desc", label: qsTr("Date Modified (New-Old)") },
-                                        { value: "date_modified_asc", label: qsTr("Date Modified (Old-New)") },
-                                        { value: "bitrate_desc", label: qsTr("Bitrate (High-Low)") },
-                                        { value: "bitrate_asc", label: qsTr("Bitrate (Low-High)") },
-                                        { value: "duration_desc", label: qsTr("Duration (Long)") },
-                                        { value: "duration_asc", label: qsTr("Duration (Short)") },
-                                        { value: "size_desc", label: qsTr("File Size (Large-Small)") },
-                                        { value: "size_asc", label: qsTr("File Size (Small-Large)") }
-                                    ];
-                                } else if (libraryRoot.currentTab === "albums") {
-                                    return [
-                                        { value: "album_asc", label: qsTr("Album (A-Z)") },
-                                        { value: "album_desc", label: qsTr("Album (Z-A)") },
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
-                                    ];
-                                } else if (libraryRoot.currentTab === "artists") {
-                                    return [
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
-                                    ];
-                                } else {
-                                    return [
-                                        { value: "folder_asc", label: qsTr("Folder (A-Z)") },
-                                        { value: "folder_desc", label: qsTr("Folder (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
-                                    ];
+                        // Sorting Controls: independent field selector and direction toggle
+                        RowLayout {
+                            spacing: 6
+
+                            // Field selector
+                            M3ComboBox {
+                                id: sortFieldCombo
+                                implicitWidth: 130
+                                implicitHeight: 36
+                                currentValue: libraryRoot.activeSortField
+                                model: {
+                                    if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                        return [
+                                            { value: "title", label: qsTr("Title") },
+                                            { value: "artist", label: qsTr("Artist") },
+                                            { value: "album", label: qsTr("Album") },
+                                            { value: "date_modified", label: qsTr("Modified Time") },
+                                            { value: "duration", label: qsTr("Duration") },
+                                            { value: "bitrate", label: qsTr("Bitrate") },
+                                            { value: "size", label: qsTr("File Size") }
+                                        ];
+                                    } else if (libraryRoot.currentTab === "albums") {
+                                        return [
+                                            { value: "album", label: qsTr("Album") },
+                                            { value: "artist", label: qsTr("Artist") },
+                                            { value: "track_count", label: qsTr("Track Count") }
+                                        ];
+                                    } else if (libraryRoot.currentTab === "artists") {
+                                        return [
+                                            { value: "artist", label: qsTr("Artist") },
+                                            { value: "track_count", label: qsTr("Track Count") }
+                                        ];
+                                    } else {
+                                        return [
+                                            { value: "folder", label: qsTr("Folder") },
+                                            { value: "track_count", label: qsTr("Track Count") }
+                                        ];
+                                    }
+                                }
+                                onValueChanged: function(v) {
+                                    if (!v) return;
+                                    if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                        ConfigManager.setTracksSortField(v);
+                                        LibraryManager.sortTracks(ConfigManager.tracksSort);
+                                    } else if (libraryRoot.currentTab === "albums") {
+                                        ConfigManager.setAlbumsSortField(v);
+                                        LibraryManager.sortAlbums(ConfigManager.albumsSort);
+                                    } else if (libraryRoot.currentTab === "artists") {
+                                        ConfigManager.setArtistsSortField(v);
+                                        LibraryManager.sortArtists(ConfigManager.artistsSort);
+                                    } else if (libraryRoot.currentTab === "folders") {
+                                        ConfigManager.setFoldersSortField(v);
+                                        LibraryManager.sortFolders(ConfigManager.foldersSort);
+                                    }
                                 }
                             }
-                            onValueChanged: function(v) {
-                                if (!v) return;
-                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                    LibraryManager.sortTracks(v);
-                                    ConfigManager.setSortForTab(libraryRoot.currentTab, v);
-                                } else if (libraryRoot.currentTab === "albums") {
-                                    LibraryManager.sortAlbums(v);
-                                    ConfigManager.setSortForTab("albums", v);
-                                } else if (libraryRoot.currentTab === "artists") {
-                                    LibraryManager.sortArtists(v);
-                                    ConfigManager.setSortForTab("artists", v);
-                                } else if (libraryRoot.currentTab === "folders") {
-                                    LibraryManager.sortFolders(v);
-                                    ConfigManager.setSortForTab("folders", v);
+
+                            // Direction toggle (ascending / descending)
+                            Rectangle {
+                                id: sortDirToggle
+                                implicitWidth: 68
+                                implicitHeight: 36
+                                radius: 18
+                                color: Theme.surfaceContainer
+                                border.width: 1
+                                border.color: Theme.borderSubtle
+
+                                readonly property bool isAsc: libraryRoot.activeSortDir === "asc"
+
+                                function applyDirection(dir) {
+                                    if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                        ConfigManager.setTracksSortDir(dir);
+                                        LibraryManager.sortTracks(ConfigManager.tracksSort);
+                                    } else if (libraryRoot.currentTab === "albums") {
+                                        ConfigManager.setAlbumsSortDir(dir);
+                                        LibraryManager.sortAlbums(ConfigManager.albumsSort);
+                                    } else if (libraryRoot.currentTab === "artists") {
+                                        ConfigManager.setArtistsSortDir(dir);
+                                        LibraryManager.sortArtists(ConfigManager.artistsSort);
+                                    } else {
+                                        ConfigManager.setFoldersSortDir(dir);
+                                        LibraryManager.sortFolders(ConfigManager.foldersSort);
+                                    }
+                                }
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 2
+
+                                    // Ascending
+                                    Rectangle {
+                                        width: 31
+                                        height: 30
+                                        radius: 15
+                                        readonly property bool isCurrent: sortDirToggle.isAsc
+                                        color: isCurrent ? Theme.primary : (dirAscMouse.containsMouse ? Theme.surfaceContainerHighest : "transparent")
+                                        scale: dirAscMouse.pressed ? 0.92 : 1.0
+                                        Behavior on color { ColorAnimation { duration: 120 } }
+                                        Behavior on scale { NumberAnimation { duration: 100 } }
+
+                                        SvgIcon {
+                                            anchors.centerIn: parent
+                                            width: 14
+                                            height: 14
+                                            source: "qrc:/assets/icons/arrow_up.svg"
+                                            color: isCurrent ? Theme.colorOnPrimary : Theme.textPrimary
+                                        }
+
+                                        MouseArea {
+                                            id: dirAscMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: sortDirToggle.applyDirection("asc")
+                                        }
+                                    }
+
+                                    // Descending
+                                    Rectangle {
+                                        width: 31
+                                        height: 30
+                                        radius: 15
+                                        readonly property bool isCurrent: !sortDirToggle.isAsc
+                                        color: isCurrent ? Theme.primary : (dirDescMouse.containsMouse ? Theme.surfaceContainerHighest : "transparent")
+                                        scale: dirDescMouse.pressed ? 0.92 : 1.0
+                                        Behavior on color { ColorAnimation { duration: 120 } }
+                                        Behavior on scale { NumberAnimation { duration: 100 } }
+
+                                        SvgIcon {
+                                            anchors.centerIn: parent
+                                            width: 14
+                                            height: 14
+                                            source: "qrc:/assets/icons/arrow_down.svg"
+                                            color: isCurrent ? Theme.colorOnPrimary : Theme.textPrimary
+                                        }
+
+                                        MouseArea {
+                                            id: dirDescMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: sortDirToggle.applyDirection("desc")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -821,7 +940,7 @@ Item {
                             }
                         }
 
-                        // Right Slot: Format Badge Pill & Monospace Duration
+                        // Right Slot: Format Badge Pill & Sorting Metadata
                         RowLayout {
                             spacing: 12
                             Layout.alignment: Qt.AlignVCenter
@@ -844,10 +963,16 @@ Item {
                             }
 
                             Text {
-                                Layout.preferredWidth: 46
-                                width: 46
+                                Layout.preferredWidth: 60
+                                width: 60
                                 horizontalAlignment: Text.AlignRight
-                                text: libraryRoot.formatDuration(model.durationMs)
+                                elide: Text.ElideRight
+                                text: {
+                                    var field = libraryRoot.activeTrackSortField;
+                                    if (field === "bitrate") return libraryRoot.formatBitrate(model.bitrateKbps);
+                                    if (field === "size") return libraryRoot.formatFileSize(model.fileSizeBytes);
+                                    return libraryRoot.formatDuration(model.durationMs);
+                                }
                                 font.pixelSize: 11
                                 font.family: "monospace"
                                 color: Theme.textMuted

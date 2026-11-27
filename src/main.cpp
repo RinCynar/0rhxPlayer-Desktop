@@ -4193,6 +4193,173 @@ int main(int argc, char *argv[])
         });
     }
 
+    if (app.arguments().contains("--test-p37-t3")) {
+        qInfo() << "=== Testing P37-T3: Independent Sort Field & Direction ===";
+        QTimer::singleShot(300, [&app, mainWindow]() {
+            bool pass = true;
+            auto *cm = ConfigManager::instance();
+            auto *libMgr = LibraryManager::instance();
+
+            QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+
+            // Prepare three tracks with distinct values for every sortable field.
+            TrackItem t1;
+            t1.path = "C:/Music/a/01.flac";
+            t1.title = "Alpha";
+            t1.artist = "Artist A";
+            t1.album = "Album A";
+            t1.durationMs = 100000;
+            t1.format = "FLAC";
+            t1.bitrateKbps = 320;
+            t1.fileSizeBytes = 1000;
+            t1.dateAdded = 100;
+            t1.dateModified = 1000;
+
+            TrackItem t2;
+            t2.path = "C:/Music/b/02.mp3";
+            t2.title = "Beta";
+            t2.artist = "Artist B";
+            t2.album = "Album B";
+            t2.durationMs = 200000;
+            t2.format = "MP3";
+            t2.bitrateKbps = 640;
+            t2.fileSizeBytes = 2000;
+            t2.dateAdded = 200;
+            t2.dateModified = 2000;
+
+            TrackItem t3;
+            t3.path = "C:/Music/c/03.flac";
+            t3.title = "Gamma";
+            t3.artist = "Artist C";
+            t3.album = "Album C";
+            t3.durationMs = 300000;
+            t3.format = "FLAC";
+            t3.bitrateKbps = 960;
+            t3.fileSizeBytes = 3000;
+            t3.dateAdded = 300;
+            t3.dateModified = 3000;
+
+            // All seven fields, each in ascending and descending directions.
+            QList<QPair<QString, QString>> cases = {
+                { "title", "asc" },     { "title", "desc" },
+                { "artist", "asc" },    { "artist", "desc" },
+                { "album", "asc" },     { "album", "desc" },
+                { "date_modified", "asc" }, { "date_modified", "desc" },
+                { "duration", "asc" },  { "duration", "desc" },
+                { "bitrate", "asc" },   { "bitrate", "desc" },
+                { "size", "asc" },      { "size", "desc" }
+            };
+
+            int caseIndex = 0;
+            for (const auto &c : cases) {
+                ++caseIndex;
+                // Set field and direction independently.
+                cm->setTracksSortField(c.first);
+                cm->setTracksSortDir(c.second);
+
+                QString expectedKey = c.first + "_" + c.second;
+                if (cm->tracksSort() != expectedKey) {
+                    qWarning() << "[Test-P37-T3] Case" << caseIndex << "tracksSort wrong:" << cm->tracksSort() << "expected:" << expectedKey;
+                    pass = false;
+                    continue;
+                }
+                if (cm->tracksSortField() != c.first) {
+                    qWarning() << "[Test-P37-T3] Case" << caseIndex << "field wrong:" << cm->tracksSortField();
+                    pass = false;
+                    continue;
+                }
+                if (cm->tracksSortDir() != c.second) {
+                    qWarning() << "[Test-P37-T3] Case" << caseIndex << "dir wrong:" << cm->tracksSortDir();
+                    pass = false;
+                    continue;
+                }
+
+                // Rebuild re-applies the persisted sort.
+                libMgr->setLibraryTracks({t1, t2, t3});
+                QString firstTitle = libMgr->allTracks()->tracks().first().title;
+                QString expectedFirst = (c.second == "asc") ? "Alpha" : "Gamma";
+                if (firstTitle != expectedFirst) {
+                    qWarning() << "[Test-P37-T3] Case" << caseIndex << "field=" << c.first << "dir=" << c.second
+                               << "first track wrong:" << firstTitle << "expected:" << expectedFirst;
+                    pass = false;
+                    continue;
+                }
+                qInfo() << "[Test-P37-T3] Case" << caseIndex << "OK field=" << c.first << "dir=" << c.second
+                        << "first=" << firstTitle;
+            }
+
+            // Direction toggle preserves the field; field selector preserves the direction.
+            cm->setTracksSortField("bitrate");
+            cm->setTracksSortDir("desc");
+            cm->setTracksSortDir("asc");
+            if (cm->tracksSortField() != "bitrate" || cm->tracksSortDir() != "asc") {
+                qWarning() << "[Test-P37-T3] Direction toggle changed field:" << cm->tracksSortField() << cm->tracksSortDir();
+                pass = false;
+            }
+            cm->setTracksSortField("duration");
+            if (cm->tracksSortField() != "duration" || cm->tracksSortDir() != "asc") {
+                qWarning() << "[Test-P37-T3] Field selector changed direction:" << cm->tracksSortField() << cm->tracksSortDir();
+                pass = false;
+            }
+
+            // date_added is rejected by the field setter (removed from user-facing controls).
+            cm->setTracksSortField("duration");
+            cm->setTracksSortField("date_added");
+            if (cm->tracksSortField() == "date_added") {
+                qWarning() << "[Test-P37-T3] date_added was accepted as a user-facing field!";
+                pass = false;
+            } else {
+                qInfo() << "[Test-P37-T3] date_added correctly rejected by field setter";
+            }
+
+            // Persisted selection restore: field + direction persist to config.
+            cm->setTracksSortField("size");
+            cm->setTracksSortDir("desc");
+            QString persistedSort = settings.value("Library/TracksSort", "").toString();
+            if (persistedSort != "size_desc") {
+                qWarning() << "[Test-P37-T3] Persisted TracksSort wrong:" << persistedSort << "expected size_desc";
+                pass = false;
+            } else {
+                qInfo() << "[Test-P37-T3] Persisted TracksSort:" << persistedSort;
+            }
+
+            // Albums / artists / folders field + direction setters.
+            cm->setAlbumsSortField("artist");
+            cm->setAlbumsSortDir("desc");
+            if (cm->albumsSort() != "artist_desc" || cm->albumsSortField() != "artist" || cm->albumsSortDir() != "desc") {
+                qWarning() << "[Test-P37-T3] Albums field/dir wrong:" << cm->albumsSort();
+                pass = false;
+            }
+            cm->setArtistsSortField("track_count");
+            cm->setArtistsSortDir("desc");
+            if (cm->artistsSort() != "track_count_desc") {
+                qWarning() << "[Test-P37-T3] Artists field/dir wrong:" << cm->artistsSort();
+                pass = false;
+            }
+            cm->setFoldersSortField("folder");
+            cm->setFoldersSortDir("asc");
+            if (cm->foldersSort() != "folder_asc") {
+                qWarning() << "[Test-P37-T3] Folders field/dir wrong:" << cm->foldersSort();
+                pass = false;
+            }
+
+            // sortForTab mapping reflects the independent field + direction.
+            if (cm->sortForTab("tracks") != "size_desc") {
+                qWarning() << "[Test-P37-T3] sortForTab(tracks) wrong:" << cm->sortForTab("tracks");
+                pass = false;
+            }
+
+            // Restore defaults.
+            cm->setTracksSort("title_asc");
+            cm->setAlbumsSort("album_asc");
+            cm->setArtistsSort("artist_asc");
+            cm->setFoldersSort("folder_asc");
+
+            qInfo() << "=== P37-T3 Independent Sort Field & Direction Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
+            QCoreApplication::exit(pass ? 0 : 1);
+        });
+    }
+
     auto restoreWindow = [mainWindow]() {
         if (!mainWindow) return;
         if (mainWindow->visibility() == QWindow::Minimized || !mainWindow->isVisible()) {

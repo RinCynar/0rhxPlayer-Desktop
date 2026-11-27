@@ -781,6 +781,71 @@ void ConfigManager::setSortForTab(const QString &tab, const QString &key)
     else if (tab == "folders") setFoldersSort(key);
 }
 
+QString ConfigManager::sortFieldOf(const QString &key)
+{
+    if (key.endsWith("_asc")) return key.left(key.length() - 4);
+    if (key.endsWith("_desc")) return key.left(key.length() - 5);
+    return key;
+}
+
+QString ConfigManager::sortDirOf(const QString &key)
+{
+    if (key.endsWith("_desc")) return "desc";
+    return "asc";
+}
+
+void ConfigManager::setTracksSortField(const QString &field)
+{
+    static const QStringList valid = { "title", "artist", "album", "date_modified", "duration", "bitrate", "size" };
+    if (!valid.contains(field)) return;
+    setTracksSort(field + "_" + tracksSortDir());
+}
+
+void ConfigManager::setTracksSortDir(const QString &dir)
+{
+    if (dir != "asc" && dir != "desc") return;
+    setTracksSort(tracksSortField() + "_" + dir);
+}
+
+void ConfigManager::setAlbumsSortField(const QString &field)
+{
+    static const QStringList valid = { "album", "artist", "track_count" };
+    if (!valid.contains(field)) return;
+    setAlbumsSort(field + "_" + albumsSortDir());
+}
+
+void ConfigManager::setAlbumsSortDir(const QString &dir)
+{
+    if (dir != "asc" && dir != "desc") return;
+    setAlbumsSort(albumsSortField() + "_" + dir);
+}
+
+void ConfigManager::setArtistsSortField(const QString &field)
+{
+    static const QStringList valid = { "artist", "track_count" };
+    if (!valid.contains(field)) return;
+    setArtistsSort(field + "_" + artistsSortDir());
+}
+
+void ConfigManager::setArtistsSortDir(const QString &dir)
+{
+    if (dir != "asc" && dir != "desc") return;
+    setArtistsSort(artistsSortField() + "_" + dir);
+}
+
+void ConfigManager::setFoldersSortField(const QString &field)
+{
+    static const QStringList valid = { "folder", "track_count" };
+    if (!valid.contains(field)) return;
+    setFoldersSort(field + "_" + foldersSortDir());
+}
+
+void ConfigManager::setFoldersSortDir(const QString &dir)
+{
+    if (dir != "asc" && dir != "desc") return;
+    setFoldersSort(foldersSortField() + "_" + dir);
+}
+
 QString ConfigManager::viewModeForTab(const QString &tab) const
 {
     if (tab == "tracks" || tab == "titles") return m_tracksViewMode;

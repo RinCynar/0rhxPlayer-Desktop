@@ -3,7 +3,7 @@
 <context>
     <name>BottomPlayerBar</name>
     <message>
-        <location filename="../src/qml/BottomPlayerBar.qml" line="231" />
+        <location filename="../src/qml/BottomPlayerBar.qml" line="240" />
         <source>Ready</source>
         <translation>準備完了</translation>
     </message>
@@ -12,8 +12,8 @@
     <name>EqualizerView</name>
     <message>
         <location filename="../src/qml/EqualizerView.qml" line="95" />
-        <location filename="../src/main.cpp" line="2123" />
-        <location filename="../src/main.cpp" line="2132" />
+        <location filename="../src/main.cpp" line="2125" />
+        <location filename="../src/main.cpp" line="2134" />
         <source>Equalizer</source>
         <translation>イコライザー</translation>
     </message>
@@ -102,63 +102,63 @@
 <context>
     <name>HomeView</name>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="44" />
+        <location filename="../src/qml/HomeView.qml" line="49" />
         <source>Good morning</source>
         <translation>おはようございます</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="45" />
+        <location filename="../src/qml/HomeView.qml" line="50" />
         <source>Good afternoon</source>
         <translation>こんにちは</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="46" />
+        <location filename="../src/qml/HomeView.qml" line="51" />
         <source>Good evening</source>
         <translation>こんばんは</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="47" />
+        <location filename="../src/qml/HomeView.qml" line="52" />
         <source>Good night, have a nice rest</source>
         <translation>夜遅くまでお疲れ様です</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="231" />
+        <location filename="../src/qml/HomeView.qml" line="550" />
         <source>No local tracks found. Click to scan a folder.</source>
         <translation>楽曲がありません。フォルダをスキャンしてください</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="239" />
+        <location filename="../src/qml/HomeView.qml" line="558" />
         <source>Scan a local music folder to build your library</source>
         <translation>ローカルフォルダをスキャンしてライブラリを構築</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="275" />
+        <location filename="../src/qml/HomeView.qml" line="594" />
         <source>Add Music Folder</source>
         <translation>音楽フォルダを追加</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="307" />
+        <location filename="../src/qml/HomeView.qml" line="626" />
         <source>Discover Music</source>
         <translation>音楽を見つける</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="346" />
+        <location filename="../src/qml/HomeView.qml" line="682" />
         <source>Daily Mix</source>
         <translation>今日のおすすめ</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="395" />
-        <location filename="../src/qml/HomeView.qml" line="603" />
+        <location filename="../src/qml/HomeView.qml" line="724" />
+        <location filename="../src/qml/HomeView.qml" line="953" />
         <source>Show All</source>
         <translation>すべて表示</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="574" />
+        <location filename="../src/qml/HomeView.qml" line="924" />
         <source>Featured Albums</source>
         <translation>注目アルバム</translation>
     </message>
     <message>
-        <location filename="../src/qml/HomeView.qml" line="707" />
+        <location filename="../src/qml/HomeView.qml" line="1066" />
         <source>Tracks</source>
         <translation>曲</translation>
     </message>
@@ -166,7 +166,7 @@
 <context>
     <name>LibraryManager</name>
     <message>
-        <location filename="../src/library/LibraryManager.cpp" line="1859" />
+        <location filename="../src/library/LibraryManager.cpp" line="1866" />
         <source>Favorites</source>
         <translation>お気に入り</translation>
     </message>
@@ -174,151 +174,121 @@
 <context>
     <name>LibraryView</name>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="88" />
+        <location filename="../src/qml/LibraryView.qml" line="132" />
         <source>1 Track</source>
         <translation>1 曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="89" />
-        <location filename="../src/qml/LibraryView.qml" line="526" />
-        <location filename="../src/qml/LibraryView.qml" line="1570" />
+        <location filename="../src/qml/LibraryView.qml" line="133" />
+        <location filename="../src/qml/LibraryView.qml" line="653" />
+        <location filename="../src/qml/LibraryView.qml" line="1703" />
         <location filename="../src/main.cpp" line="950" />
         <location filename="../src/main.cpp" line="960" />
         <source>Tracks</source>
         <translation>曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="271" />
+        <location filename="../src/qml/LibraryView.qml" line="315" />
         <source>Library</source>
         <translation>ライブラリ</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="282" />
+        <location filename="../src/qml/LibraryView.qml" line="326" />
         <source>Tracks in Library</source>
         <translation>ライブラリの楽曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="305" />
         <source>Title (A-Z)</source>
-        <translation>タイトル (A-Z)</translation>
+        <translation type="vanished">タイトル (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="306" />
         <source>Title (Z-A)</source>
-        <translation>タイトル (Z-A)</translation>
+        <translation type="vanished">タイトル (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="307" />
-        <location filename="../src/qml/LibraryView.qml" line="326" />
-        <location filename="../src/qml/LibraryView.qml" line="333" />
         <source>Artist (A-Z)</source>
-        <translation>アーティスト (A-Z)</translation>
+        <translation type="vanished">アーティスト (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="308" />
-        <location filename="../src/qml/LibraryView.qml" line="327" />
-        <location filename="../src/qml/LibraryView.qml" line="334" />
         <source>Artist (Z-A)</source>
-        <translation>アーティスト (Z-A)</translation>
+        <translation type="vanished">アーティスト (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="309" />
-        <location filename="../src/qml/LibraryView.qml" line="324" />
         <source>Album (A-Z)</source>
-        <translation>アルバム (A-Z)</translation>
+        <translation type="vanished">アルバム (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="310" />
-        <location filename="../src/qml/LibraryView.qml" line="325" />
         <source>Album (Z-A)</source>
-        <translation>アルバム (Z-A)</translation>
+        <translation type="vanished">アルバム (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="311" />
         <source>Date Added (New-Old)</source>
-        <translation>追加日時 (新しい順)</translation>
+        <translation type="vanished">追加日時 (新しい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="312" />
         <source>Date Added (Old-New)</source>
-        <translation>追加日時 (古い順)</translation>
+        <translation type="vanished">追加日時 (古い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="313" />
         <source>Date Modified (New-Old)</source>
-        <translation>変更日時 (新しい順)</translation>
+        <translation type="vanished">変更日時 (新しい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="314" />
         <source>Date Modified (Old-New)</source>
-        <translation>変更日時 (古い順)</translation>
+        <translation type="vanished">変更日時 (古い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="318" />
         <source>Duration (Short)</source>
-        <translation>再生時間 (短い順)</translation>
+        <translation type="vanished">再生時間 (短い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="317" />
         <source>Duration (Long)</source>
-        <translation>再生時間 (長い順)</translation>
+        <translation type="vanished">再生時間 (長い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="315" />
         <source>Bitrate (High-Low)</source>
-        <translation>ビットレート (高い順)</translation>
+        <translation type="vanished">ビットレート (高い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="316" />
         <source>Bitrate (Low-High)</source>
-        <translation>ビットレート (低い順)</translation>
+        <translation type="vanished">ビットレート (低い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="319" />
         <source>File Size (Large-Small)</source>
-        <translation>ファイルサイズ (大きい順)</translation>
+        <translation type="vanished">ファイルサイズ (大きい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="320" />
         <source>File Size (Small-Large)</source>
-        <translation>ファイルサイズ (小さい順)</translation>
+        <translation type="vanished">ファイルサイズ (小さい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="1099" />
+        <location filename="../src/qml/LibraryView.qml" line="1232" />
         <source>Featured Albums</source>
-        <translation>所属アルバム</translation>
+        <translation>注目アルバム</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="1191" />
+        <location filename="../src/qml/LibraryView.qml" line="1324" />
         <source>All Tracks</source>
         <translation>すべての曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="328" />
-        <location filename="../src/qml/LibraryView.qml" line="335" />
-        <location filename="../src/qml/LibraryView.qml" line="342" />
         <source>Tracks (High-Low)</source>
-        <translation>曲数 (多い順)</translation>
+        <translation type="vanished">曲数 (多い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="329" />
-        <location filename="../src/qml/LibraryView.qml" line="336" />
-        <location filename="../src/qml/LibraryView.qml" line="343" />
         <source>Tracks (Low-High)</source>
-        <translation>曲数 (少ない順)</translation>
+        <translation type="vanished">曲数 (少ない順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="340" />
         <source>Folder (A-Z)</source>
-        <translation>フォルダ名 (A-Z)</translation>
+        <translation type="vanished">フォルダ名 (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="341" />
         <source>Folder (Z-A)</source>
-        <translation>フォルダ名 (Z-A)</translation>
+        <translation type="vanished">フォルダ名 (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="395" />
+        <location filename="../src/qml/LibraryView.qml" line="522" />
         <source>Rescan</source>
         <translation>再スキャン</translation>
     </message>
@@ -329,39 +299,89 @@
         <translation>曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="527" />
+        <location filename="../src/qml/LibraryView.qml" line="353" />
+        <source>Title</source>
+        <translation>タイトル</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="354" />
+        <location filename="../src/qml/LibraryView.qml" line="364" />
+        <location filename="../src/qml/LibraryView.qml" line="369" />
+        <source>Artist</source>
+        <translation>アーティスト</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="355" />
+        <location filename="../src/qml/LibraryView.qml" line="363" />
+        <source>Album</source>
+        <translation>アルバム</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="356" />
+        <source>Modified Time</source>
+        <translation>更新日時</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="357" />
+        <source>Duration</source>
+        <translation>再生時間</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="358" />
+        <source>Bitrate</source>
+        <translation>ビットレート</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="359" />
+        <source>File Size</source>
+        <translation>ファイルサイズ</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="365" />
+        <location filename="../src/qml/LibraryView.qml" line="370" />
+        <location filename="../src/qml/LibraryView.qml" line="375" />
+        <source>Track Count</source>
+        <translation>トラック数</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="374" />
+        <source>Folder</source>
+        <translation>フォルダ</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/LibraryView.qml" line="654" />
         <location filename="../src/main.cpp" line="952" />
         <location filename="../src/main.cpp" line="962" />
         <source>Albums</source>
         <translation>アルバム</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="528" />
+        <location filename="../src/qml/LibraryView.qml" line="655" />
         <source>Artists</source>
         <translation>アーティスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="529" />
+        <location filename="../src/qml/LibraryView.qml" line="656" />
         <source>Folders</source>
         <translation>フォルダ</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="634" />
+        <location filename="../src/qml/LibraryView.qml" line="761" />
         <source>Your Library is Empty</source>
         <translation>ライブラリに楽曲がありません</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="642" />
+        <location filename="../src/qml/LibraryView.qml" line="769" />
         <source>Scan a folder on your computer to import audio tracks</source>
         <translation>PC のフォルダをスキャンして楽曲をインポートしてください</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="671" />
+        <location filename="../src/qml/LibraryView.qml" line="798" />
         <source>Add Music Folder</source>
         <translation>音楽フォルダを追加</translation>
     </message>
     <message>
-        <location filename="../src/qml/LibraryView.qml" line="1065" />
+        <location filename="../src/qml/LibraryView.qml" line="1198" />
         <location filename="../src/main.cpp" line="953" />
         <location filename="../src/main.cpp" line="963" />
         <source>Play All</source>
@@ -371,42 +391,42 @@
 <context>
     <name>M3ContextMenu</name>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="128" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="127" />
         <source>Insert to Queue</source>
         <translation>再生キューに追加</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="141" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="140" />
         <source>Favorite</source>
         <translation>お気に入り</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="141" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="140" />
         <source>Unfavorite</source>
         <translation>お気に入り解除</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="151" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="150" />
         <source>Add to Playlist...</source>
         <translation>プレイリストに追加...</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="241" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="207" />
         <source>Remove from Playlist</source>
         <translation>プレイリストから削除</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="254" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="220" />
         <source>Delete</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="181" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="180" />
         <source>Track Details</source>
         <translation>トラックの詳細</translation>
     </message>
     <message>
-        <location filename="../src/qml/M3ContextMenu.qml" line="194" />
+        <location filename="../src/qml/M3ContextMenu.qml" line="193" />
         <source>Open in File Explorer</source>
         <translation>エクスプローラーで表示</translation>
     </message>
@@ -462,27 +482,26 @@
         <translation>イコライザー</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavCustomDialog.qml" line="26" />
         <source>Plugins</source>
-        <translation>プラグイン</translation>
+        <translation type="vanished">プラグイン</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavCustomDialog.qml" line="146" />
+        <location filename="../src/qml/NavCustomDialog.qml" line="148" />
         <source>Customize Navigation</source>
         <translation>ナビゲーションのカスタマイズ</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavCustomDialog.qml" line="157" />
+        <location filename="../src/qml/NavCustomDialog.qml" line="159" />
         <source>Drag up/down to sort, check to display</source>
         <translation>ドラッグで並び替え、チェックで表示</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavCustomDialog.qml" line="372" />
+        <location filename="../src/qml/NavCustomDialog.qml" line="374" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavCustomDialog.qml" line="400" />
+        <location filename="../src/qml/NavCustomDialog.qml" line="402" />
         <source>Save Changes</source>
         <translation>変更を保存</translation>
     </message>
@@ -490,47 +509,46 @@
 <context>
     <name>NavigationRail</name>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="353" />
+        <location filename="../src/qml/NavigationRail.qml" line="402" />
         <source>Home</source>
         <translation>ホーム</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="354" />
+        <location filename="../src/qml/NavigationRail.qml" line="403" />
         <source>Library</source>
         <translation>ライブラリ</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="355" />
+        <location filename="../src/qml/NavigationRail.qml" line="404" />
         <source>Search</source>
         <translation>検索</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="356" />
+        <location filename="../src/qml/NavigationRail.qml" line="405" />
         <source>Queue</source>
         <translation>再生キュー</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="357" />
+        <location filename="../src/qml/NavigationRail.qml" line="406" />
         <source>Playlists</source>
         <translation>プレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="358" />
+        <location filename="../src/qml/NavigationRail.qml" line="407" />
         <source>Favorites</source>
         <translation>お気に入り</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="359" />
+        <location filename="../src/qml/NavigationRail.qml" line="408" />
         <source>Equalizer</source>
         <translation>イコライザー</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="360" />
         <source>Plugins</source>
-        <translation>プラグイン</translation>
+        <translation type="vanished">プラグイン</translation>
     </message>
     <message>
-        <location filename="../src/qml/NavigationRail.qml" line="378" />
+        <location filename="../src/qml/NavigationRail.qml" line="426" />
         <source>Settings</source>
         <translation>設定</translation>
     </message>
@@ -538,64 +556,61 @@
 <context>
     <name>NowPlayingView</name>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="244" />
-        <location filename="../src/qml/NowPlayingView.qml" line="961" />
+        <location filename="../src/qml/NowPlayingView.qml" line="340" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1052" />
         <source>Sample rate:</source>
         <translation>サンプリング周波数:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="270" />
-        <location filename="../src/qml/NowPlayingView.qml" line="987" />
+        <location filename="../src/qml/NowPlayingView.qml" line="366" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1078" />
         <source>Channels:</source>
         <translation>チャンネル数:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="296" />
-        <location filename="../src/qml/NowPlayingView.qml" line="1013" />
+        <location filename="../src/qml/NowPlayingView.qml" line="392" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1104" />
         <source>Bits per sample:</source>
         <translation>サンプリング深度:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="322" />
-        <location filename="../src/qml/NowPlayingView.qml" line="1039" />
+        <location filename="../src/qml/NowPlayingView.qml" line="418" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1130" />
         <source>Bitrate:</source>
         <translation>ビットレート:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="348" />
-        <location filename="../src/qml/NowPlayingView.qml" line="1065" />
+        <location filename="../src/qml/NowPlayingView.qml" line="444" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1156" />
         <source>Codec:</source>
         <translation>コーデック:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="374" />
-        <location filename="../src/qml/NowPlayingView.qml" line="1091" />
+        <location filename="../src/qml/NowPlayingView.qml" line="470" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1182" />
         <source>Encoding:</source>
         <translation>エンコード:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="400" />
-        <location filename="../src/qml/NowPlayingView.qml" line="1117" />
+        <location filename="../src/qml/NowPlayingView.qml" line="496" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1208" />
         <source>Tool:</source>
         <translation>ツール:</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="481" />
         <source>Lyrics Source</source>
-        <translation>歌詞ソース</translation>
+        <translation type="vanished">歌詞ソース</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="524" />
         <source>Lyrics Candidates (%1)</source>
-        <translation>歌詞候補 (%1)</translation>
+        <translation type="vanished">歌詞候補 (%1)</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="578" />
         <source>No lyrics found from enabled plugins.</source>
-        <translation>有効なプラグインから歌詞が見つかりませんでした。</translation>
+        <translation type="vanished">有効なプラグインから歌詞が見つかりませんでした。</translation>
     </message>
     <message>
-        <location filename="../src/qml/NowPlayingView.qml" line="935" />
+        <location filename="../src/qml/NowPlayingView.qml" line="1026" />
         <source>TECHNICAL SPECIFICATIONS</source>
         <translation>オーディオ仕様</translation>
     </message>
@@ -656,335 +671,354 @@
 <context>
     <name>PlaylistsView</name>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="21" />
+        <location filename="../src/qml/PlaylistsView.qml" line="29" />
         <source>1 Track</source>
         <translation>1 曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="22" />
+        <location filename="../src/qml/PlaylistsView.qml" line="30" />
         <source>Tracks</source>
         <translation>曲</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="138" />
+        <location filename="../src/qml/PlaylistsView.qml" line="146" />
         <source>Playlists</source>
         <translation>プレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="145" />
+        <location filename="../src/qml/PlaylistsView.qml" line="153" />
         <source>%1 Playlists</source>
         <translation>%1 プレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="177" />
-        <location filename="../src/qml/PlaylistsView.qml" line="1169" />
-        <location filename="../src/main.cpp" line="2122" />
-        <location filename="../src/main.cpp" line="2131" />
+        <location filename="../src/qml/PlaylistsView.qml" line="185" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1249" />
+        <location filename="../src/main.cpp" line="2124" />
+        <location filename="../src/main.cpp" line="2133" />
         <source>Create Playlist</source>
         <translation>プレイリストを作成</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="220" />
+        <location filename="../src/qml/PlaylistsView.qml" line="228" />
         <source>Back to Playlists</source>
         <translation>プレイリスト一覧に戻る</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="384" />
+        <location filename="../src/qml/PlaylistsView.qml" line="260" />
+        <source>Title</source>
+        <translation>タイトル</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="261" />
+        <source>Artist</source>
+        <translation>アーティスト</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="262" />
+        <source>Album</source>
+        <translation>アルバム</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="263" />
+        <source>Modified Time</source>
+        <translation>更新日時</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="264" />
+        <source>Duration</source>
+        <translation>再生時間</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="265" />
+        <source>Bitrate</source>
+        <translation>ビットレート</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="266" />
+        <source>File Size</source>
+        <translation>ファイルサイズ</translation>
+    </message>
+    <message>
+        <location filename="../src/qml/PlaylistsView.qml" line="464" />
         <source>Favorites</source>
         <translation>お気に入り</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="393" />
+        <location filename="../src/qml/PlaylistsView.qml" line="473" />
         <source>System Playlist</source>
         <translation>システムプレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="660" />
+        <location filename="../src/qml/PlaylistsView.qml" line="740" />
         <source>SYSTEM PLAYLIST</source>
         <translation>システムプレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="499" />
+        <location filename="../src/qml/PlaylistsView.qml" line="579" />
         <source>Custom Playlist</source>
         <translation>カスタムプレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="660" />
+        <location filename="../src/qml/PlaylistsView.qml" line="740" />
         <source>CUSTOM PLAYLIST</source>
         <translation>カスタムプレイリスト</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="572" />
+        <location filename="../src/qml/PlaylistsView.qml" line="652" />
         <source>No custom playlists yet, click 'Create Playlist' above</source>
         <translation>カスタムプレイリストがありません。「プレイリストを作成」をクリックしてください</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="710" />
+        <location filename="../src/qml/PlaylistsView.qml" line="790" />
         <source>Play All</source>
         <translation>すべて再生</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="751" />
+        <location filename="../src/qml/PlaylistsView.qml" line="831" />
         <source>Shuffle Play</source>
         <translation>シャッフル再生</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1310" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1390" />
         <source>Rename Playlist</source>
         <translation>プレイリスト名を変更</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1107" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1187" />
         <source>No tracks in playlist, add tracks from library</source>
         <translation>曲がありません。ライブラリから追加してください。</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1194" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1274" />
         <source>New playlist name...</source>
         <translation>新しいプレイリスト名...</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1216" />
-        <location filename="../src/qml/PlaylistsView.qml" line="1349" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1296" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1429" />
         <source>Cancel</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1371" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1451" />
         <source>Save</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="1238" />
+        <location filename="../src/qml/PlaylistsView.qml" line="1318" />
         <source>Create</source>
         <translation>作成</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="249" />
         <source>Title (A-Z)</source>
-        <translation>タイトル (A-Z)</translation>
+        <translation type="vanished">タイトル (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="250" />
         <source>Title (Z-A)</source>
-        <translation>タイトル (Z-A)</translation>
+        <translation type="vanished">タイトル (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="251" />
         <source>Artist (A-Z)</source>
-        <translation>アーティスト (A-Z)</translation>
+        <translation type="vanished">アーティスト (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="252" />
         <source>Artist (Z-A)</source>
-        <translation>アーティスト (Z-A)</translation>
+        <translation type="vanished">アーティスト (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="253" />
         <source>Album (A-Z)</source>
-        <translation>アルバム (A-Z)</translation>
+        <translation type="vanished">アルバム (A-Z)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="254" />
         <source>Album (Z-A)</source>
-        <translation>アルバム (Z-A)</translation>
+        <translation type="vanished">アルバム (Z-A)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="255" />
         <source>Date Added (New-Old)</source>
-        <translation>追加日時 (新しい順)</translation>
+        <translation type="vanished">追加日時 (新しい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="256" />
         <source>Date Added (Old-New)</source>
-        <translation>追加日時 (古い順)</translation>
+        <translation type="vanished">追加日時 (古い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="257" />
         <source>Date Modified (New-Old)</source>
-        <translation>変更日時 (新しい順)</translation>
+        <translation type="vanished">変更日時 (新しい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="258" />
         <source>Date Modified (Old-New)</source>
-        <translation>変更日時 (古い順)</translation>
+        <translation type="vanished">変更日時 (古い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="259" />
         <source>Bitrate (High-Low)</source>
-        <translation>ビットレート (高い順)</translation>
+        <translation type="vanished">ビットレート (高い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="260" />
         <source>Bitrate (Low-High)</source>
-        <translation>ビットレート (低い順)</translation>
+        <translation type="vanished">ビットレート (低い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="261" />
         <source>Duration (Long)</source>
-        <translation>再生時間 (長い順)</translation>
+        <translation type="vanished">再生時間 (長い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="262" />
         <source>Duration (Short)</source>
-        <translation>再生時間 (短い順)</translation>
+        <translation type="vanished">再生時間 (短い順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="263" />
         <source>File Size (Large-Small)</source>
-        <translation>ファイルサイズ (大きい順)</translation>
+        <translation type="vanished">ファイルサイズ (大きい順)</translation>
     </message>
     <message>
-        <location filename="../src/qml/PlaylistsView.qml" line="264" />
         <source>File Size (Small-Large)</source>
-        <translation>ファイルサイズ (小さい順)</translation>
+        <translation type="vanished">ファイルサイズ (小さい順)</translation>
     </message>
 </context>
 <context>
     <name>PluginManager</name>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="674" />
+        <location filename="../src/plugin/PluginManager.cpp" line="695" />
         <source>Security Violation</source>
         <translation>セキュリティ違反</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="714" />
+        <location filename="../src/plugin/PluginManager.cpp" line="735" />
         <source>Plugin package not found: %1</source>
         <translation>プラグインパッケージが見つかりません: %1</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="723" />
+        <location filename="../src/plugin/PluginManager.cpp" line="744" />
         <source>Failed to extract plugin package: %1</source>
         <translation>プラグインパッケージの展開に失敗しました: %1</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="747" />
+        <location filename="../src/plugin/PluginManager.cpp" line="768" />
         <source>Invalid package: plugin.json not found.</source>
         <translation>無効なパッケージ: plugin.json が見つかりません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="755" />
+        <location filename="../src/plugin/PluginManager.cpp" line="776" />
         <source>Cannot read plugin.json.</source>
         <translation>plugin.json を読み込めません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="765" />
+        <location filename="../src/plugin/PluginManager.cpp" line="786" />
         <source>Invalid plugin.json format.</source>
         <translation>plugin.json の形式が無効です。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="773" />
+        <location filename="../src/plugin/PluginManager.cpp" line="794" />
         <source>Missing required 'id' or 'name' in plugin.json.</source>
         <translation>plugin.json に必須の id または name フィールドがありません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="781" />
+        <location filename="../src/plugin/PluginManager.cpp" line="802" />
         <source>Plugin requires app version %1 or higher (current is %2).</source>
         <translation>プラグインにはアプリバージョン %1 以上が必要です (現在は %2)。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="795" />
+        <location filename="../src/plugin/PluginManager.cpp" line="816" />
         <source>Failed to create atomic backup of existing plugin directory.</source>
         <translation>既存プラグインディレクトリのアトミックバックアップ作成に失敗しました。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="809" />
+        <location filename="../src/plugin/PluginManager.cpp" line="830" />
         <source>Failed to copy plugin into plugins directory. Preserved original version.</source>
         <translation>プラグインディレクトリへのコピーに失敗しました。元のバージョンを保持しました。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="846" />
+        <location filename="../src/plugin/PluginManager.cpp" line="867" />
         <source>Plugin not found in market.</source>
         <translation>マーケットでプラグインが見つかりませんでした。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="852" />
+        <location filename="../src/plugin/PluginManager.cpp" line="873" />
         <source>No download package URL available.</source>
         <translation>利用可能なダウンロードパッケージ URL がありません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="858" />
+        <location filename="../src/plugin/PluginManager.cpp" line="879" />
         <source>Install %1</source>
         <translation>%1 をインストール</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="862" />
-        <location filename="../src/plugin/PluginManager.cpp" line="926" />
+        <location filename="../src/plugin/PluginManager.cpp" line="883" />
+        <location filename="../src/plugin/PluginManager.cpp" line="947" />
         <source>Installed successfully.</source>
         <translation>正常にインストールされました。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="868" />
+        <location filename="../src/plugin/PluginManager.cpp" line="889" />
         <source>Downloading package...</source>
         <translation>パッケージをダウンロード中...</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="871" />
+        <location filename="../src/plugin/PluginManager.cpp" line="892" />
         <source>Download %1</source>
         <translation>%1 をダウンロード</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="905" />
+        <location filename="../src/plugin/PluginManager.cpp" line="926" />
         <source>Cannot write temporary package to disk.</source>
         <translation>一時パッケージをディスクに書き込めません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="915" />
+        <location filename="../src/plugin/PluginManager.cpp" line="936" />
         <source>Installing package...</source>
         <translation>パッケージをインストール中...</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="923" />
+        <location filename="../src/plugin/PluginManager.cpp" line="944" />
         <source>Ready</source>
         <translation>準備完了</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1074" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1165" />
         <source>Plugin Overview</source>
         <translation>プラグイン概要</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1354" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1445" />
         <source>Plugin '%1' is not installed or enabled.</source>
         <translation>プラグイン「%1」はインストールされていないか、無効化されています。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1361" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1452" />
         <source>Plugin '%1' script object not found.</source>
         <translation>プラグイン「%1」のスクリプトオブジェクトが見つかりません。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1401" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1492" />
         <source>Failed to resolve dynamic audio stream for media ID '%1' from plugin '%2'</source>
         <translation>プラグイン「%2」のメディア ID「%1」の音声ストリーム解決に失敗しました</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1436" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1527" />
         <source>Fetching plugin marketplace index from %1...</source>
         <translation>%1 からプラグインマーケットインデックスを取得中...</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1451" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1542" />
         <source>Failed to fetch plugin index: %1</source>
         <translation>プラグインインデックスの取得に失敗しました: %1</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1465" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1556" />
         <source>Loaded %1 plugins from %2</source>
         <translation>%2 から %1 個のプラグインを読み込みました</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="1467" />
+        <location filename="../src/plugin/PluginManager.cpp" line="1558" />
         <source>No plugins found or index format invalid.</source>
         <translation>プラグインが見つからないか、インデックスの形式が無効です。</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="2803" />
+        <location filename="../src/plugin/PluginManager.cpp" line="2894" />
         <source>Failed to start %1: %2</source>
         <translation>%1 の起動に失敗しました: %2</translation>
     </message>
     <message>
-        <location filename="../src/plugin/PluginManager.cpp" line="2816" />
+        <location filename="../src/plugin/PluginManager.cpp" line="2907" />
         <source>Transcoding failed (code %1)</source>
         <translation>トランスコードに失敗しました (コード %1)</translation>
     </message>
@@ -1296,8 +1330,8 @@
     <name>QueueView</name>
     <message>
         <location filename="../src/qml/QueueView.qml" line="387" />
-        <location filename="../src/main.cpp" line="1891" />
-        <location filename="../src/main.cpp" line="1908" />
+        <location filename="../src/main.cpp" line="1893" />
+        <location filename="../src/main.cpp" line="1910" />
         <source>Playback Queue</source>
         <translation>再生キュー</translation>
     </message>
@@ -1333,29 +1367,29 @@
     </message>
     <message>
         <location filename="../src/qml/QueueView.qml" line="449" />
-        <location filename="../src/main.cpp" line="1894" />
-        <location filename="../src/main.cpp" line="1911" />
+        <location filename="../src/main.cpp" line="1896" />
+        <location filename="../src/main.cpp" line="1913" />
         <source>Played</source>
         <translation>再生済み</translation>
     </message>
     <message>
         <location filename="../src/qml/QueueView.qml" line="478" />
-        <location filename="../src/main.cpp" line="1895" />
-        <location filename="../src/main.cpp" line="1912" />
+        <location filename="../src/main.cpp" line="1897" />
+        <location filename="../src/main.cpp" line="1914" />
         <source>Nexts</source>
         <translation>次再生</translation>
     </message>
     <message>
         <location filename="../src/qml/QueueView.qml" line="528" />
-        <location filename="../src/main.cpp" line="1893" />
-        <location filename="../src/main.cpp" line="1910" />
+        <location filename="../src/main.cpp" line="1895" />
+        <location filename="../src/main.cpp" line="1912" />
         <source>No played tracks</source>
         <translation>再生履歴はありません</translation>
     </message>
     <message>
         <location filename="../src/qml/QueueView.qml" line="528" />
-        <location filename="../src/main.cpp" line="1892" />
-        <location filename="../src/main.cpp" line="1909" />
+        <location filename="../src/main.cpp" line="1894" />
+        <location filename="../src/main.cpp" line="1911" />
         <source>Queue is empty</source>
         <translation>キューは空です</translation>
     </message>
@@ -1374,8 +1408,8 @@
     </message>
     <message>
         <location filename="../src/qml/SearchView.qml" line="106" />
-        <location filename="../src/main.cpp" line="1940" />
-        <location filename="../src/main.cpp" line="1948" />
+        <location filename="../src/main.cpp" line="1942" />
+        <location filename="../src/main.cpp" line="1950" />
         <source>Search tracks, artists, and albums</source>
         <translation>トラック、アーティスト、アルバムを検索</translation>
     </message>
@@ -1458,8 +1492,7 @@
     <message>
         <location filename="../src/qml/SettingsView.qml" line="734" />
         <location filename="../src/qml/SettingsView.qml" line="1172" />
-        <location filename="../src/qml/SettingsView.qml" line="1789" />
-        <location filename="../src/qml/SettingsView.qml" line="2009" />
+        <location filename="../src/qml/SettingsView.qml" line="1763" />
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -1468,10 +1501,10 @@
         <location filename="../src/qml/SettingsView.qml" line="748" />
         <location filename="../src/qml/SettingsView.qml" line="1140" />
         <location filename="../src/qml/SettingsView.qml" line="1186" />
-        <location filename="../src/qml/SettingsView.qml" line="1765" />
-        <location filename="../src/qml/SettingsView.qml" line="1803" />
-        <location filename="../src/qml/SettingsView.qml" line="2288" />
-        <location filename="../src/qml/SettingsView.qml" line="2302" />
+        <location filename="../src/qml/SettingsView.qml" line="1739" />
+        <location filename="../src/qml/SettingsView.qml" line="1777" />
+        <location filename="../src/qml/SettingsView.qml" line="2087" />
+        <location filename="../src/qml/SettingsView.qml" line="2101" />
         <source>Settings saved</source>
         <translation>設定を保存しました</translation>
     </message>
@@ -1507,9 +1540,9 @@
     </message>
     <message>
         <location filename="../src/qml/SettingsView.qml" line="865" />
-        <location filename="../src/qml/SettingsView.qml" line="1871" />
+        <location filename="../src/qml/SettingsView.qml" line="1845" />
         <source>System</source>
-        <translation>システム</translation>
+        <translation>システム準拠</translation>
     </message>
     <message>
         <location filename="../src/qml/SettingsView.qml" line="866" />
@@ -1592,227 +1625,221 @@
         <translation>全画面再生時にサイドバーを畳んで没入感を向上</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1313" />
+        <location filename="../src/qml/SettingsView.qml" line="1287" />
         <source>Audio Engine &amp; Hardware Output</source>
         <translation>オーディオエンジンとハードウェア出力</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1326" />
+        <location filename="../src/qml/SettingsView.qml" line="1300" />
         <source>Audio Output Mode</source>
         <translation>オーディオ出力モード</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1332" />
+        <location filename="../src/qml/SettingsView.qml" line="1306" />
         <source>Exclusive bit-perfect stream or system shared mix</source>
         <translation>排他ビットパーフェクトまたは共有ミキサー</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1341" />
+        <location filename="../src/qml/SettingsView.qml" line="1315" />
         <source>Exclusive bit-perfect low latency output</source>
         <translation>WASAPI 排他低遅延出力 (Bit-perfect)</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1342" />
+        <location filename="../src/qml/SettingsView.qml" line="1316" />
         <source>System shared mixer output</source>
         <translation>システム共有ミキサー出力</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1343" />
+        <location filename="../src/qml/SettingsView.qml" line="1317" />
         <source>Standard compatibility mode</source>
         <translation>標準互換モード</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1363" />
+        <location filename="../src/qml/SettingsView.qml" line="1337" />
         <source>Resampler Algorithm</source>
         <translation>リサンプリングアルゴリズム</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1369" />
+        <location filename="../src/qml/SettingsView.qml" line="1343" />
         <source>High precision 64-bit DSP sample rate conversion</source>
         <translation>高精度 64 ビット DSP サンプリング周波数変換</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1378" />
+        <location filename="../src/qml/SettingsView.qml" line="1352" />
         <source>High quality 64-bit resampling</source>
         <translation>高音質 64-bit リサンプリング</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1379" />
+        <location filename="../src/qml/SettingsView.qml" line="1353" />
         <source>Fast DSP resampling</source>
         <translation>高速 DSP リサンプリング</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1380" />
+        <location filename="../src/qml/SettingsView.qml" line="1354" />
         <source>Disabled (Bypass)</source>
         <translation>バイパス (Bypass)</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1380" />
+        <location filename="../src/qml/SettingsView.qml" line="1354" />
         <source>Direct output without resampling</source>
         <translation>リサンプリングなしのダイレクト出力</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1400" />
+        <location filename="../src/qml/SettingsView.qml" line="1374" />
         <source>ReplayGain Mode</source>
         <translation>音量平準化モード (ReplayGain)</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1406" />
+        <location filename="../src/qml/SettingsView.qml" line="1380" />
         <source>Automatically balance perceived loudness across tracks and albums</source>
         <translation>トラックとアルバム間の知覚音量を自動調整</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1415" />
+        <location filename="../src/qml/SettingsView.qml" line="1389" />
         <source>Standardize loudness per track</source>
         <translation>トラックごとに音量を標準化</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1416" />
+        <location filename="../src/qml/SettingsView.qml" line="1390" />
         <source>Balance dynamics per album</source>
         <translation>アルバム全体のダイナミクス調整</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1417" />
+        <location filename="../src/qml/SettingsView.qml" line="1391" />
         <source>Disabled</source>
         <translation>無効</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1417" />
+        <location filename="../src/qml/SettingsView.qml" line="1391" />
         <source>Preserve original dynamic range</source>
         <translation>オリジナルのダイナミックレンジを維持</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1437" />
+        <location filename="../src/qml/SettingsView.qml" line="1411" />
         <source>Auto-parse CUE Sheets</source>
         <translation>CUE シート自動解析</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1443" />
+        <location filename="../src/qml/SettingsView.qml" line="1417" />
         <source>Seamlessly load tracks metadata from disc image CUE files</source>
         <translation>大容量イメージファイルの CUE トラックを解析</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1469" />
+        <location filename="../src/qml/SettingsView.qml" line="1443" />
         <source>System Tray Icon</source>
         <translation>システムトレイ常駐</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1475" />
+        <location filename="../src/qml/SettingsView.qml" line="1449" />
         <source>Minimize to system tray notification area on taskbar</source>
         <translation>タスクバーの通知領域（トレイ）に最小化</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1518" />
+        <location filename="../src/qml/SettingsView.qml" line="1492" />
         <source>Local Library &amp; Metadata</source>
         <translation>ローカルライブラリとメタデータ</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1531" />
+        <location filename="../src/qml/SettingsView.qml" line="1505" />
         <source>Scanned Music Folders (%1)</source>
         <translation>スキャン済み音楽フォルダ (%1)</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1537" />
+        <location filename="../src/qml/SettingsView.qml" line="1511" />
         <source>Manage directories scanned for audio files</source>
         <translation>スキャン対象の音楽フォルダを管理</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1575" />
+        <location filename="../src/qml/SettingsView.qml" line="1549" />
         <source>Add Folder</source>
         <translation>フォルダを追加</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1618" />
+        <location filename="../src/qml/SettingsView.qml" line="1592" />
         <source>Rescan Now</source>
         <translation>今すぐ再スキャン</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1708" />
+        <location filename="../src/qml/SettingsView.qml" line="1682" />
         <source>No music folders added. Click "Add Folder" to import local audio.</source>
         <translation>フォルダが登録されていません。「フォルダを追加」をクリックしてください</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1729" />
+        <location filename="../src/qml/SettingsView.qml" line="1703" />
         <source>Artist Multiple Separators</source>
         <translation>アーティスト区切り文字</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1735" />
+        <location filename="../src/qml/SettingsView.qml" line="1709" />
         <source>Characters used to split multiple artists (e.g. / or ,)</source>
         <translation>複数アーティストを分割する記号 (例: / や ,)</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1839" />
+        <location filename="../src/qml/SettingsView.qml" line="1813" />
         <source>General &amp; Language</source>
         <translation>一般と多言語設定</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1851" />
+        <location filename="../src/qml/SettingsView.qml" line="1825" />
         <source>UI Language</source>
         <translation>表示言語</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1857" />
+        <location filename="../src/qml/SettingsView.qml" line="1831" />
         <source>Select interface language dictionary</source>
         <translation>アプリケーションの表示言語を選択</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1911" />
         <source>Plugins</source>
-        <translation>プラグイン</translation>
+        <translation type="vanished">プラグイン</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1928" />
         <source>Plugin Repository Source URL</source>
-        <translation>プラグインリポジトリソース URL</translation>
+        <translation type="vanished">プラグインリポジトリソース URL</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1934" />
         <source>Custom GitHub Raw or mirror index.md link for downloading plugins</source>
-        <translation>プラグインの取得とダウンロードに使用するカスタム GitHub Raw またはミラー index.md リンク</translation>
+        <translation type="vanished">プラグインの取得とダウンロードに使用するカスタム GitHub Raw またはミラー index.md リンク</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="1950" />
         <source>Open Plugins</source>
-        <translation>プラグインを開く</translation>
+        <translation type="vanished">プラグインを開く</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2021" />
         <source>Plugin source updated</source>
-        <translation>プラグインソースを更新しました</translation>
+        <translation type="vanished">プラグインソースを更新しました</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2050" />
         <source>Plugin source reset to default</source>
-        <translation>プラグインソースをデフォルトにリセットしました</translation>
+        <translation type="vanished">プラグインソースをデフォルトにリセットしました</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2086" />
+        <location filename="../src/qml/SettingsView.qml" line="1885" />
         <source>About 0rhxPlayer</source>
         <translation>0rhxPlayer について</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2138" />
+        <location filename="../src/qml/SettingsView.qml" line="1937" />
         <source>Lightweight, minimalist, audiophile-grade native local music player</source>
         <translation>軽量・極限の音質を追求するネイティブローカル音楽プレイヤー</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2155" />
+        <location filename="../src/qml/SettingsView.qml" line="1954" />
         <source>Developer</source>
         <translation>開発者</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2184" />
+        <location filename="../src/qml/SettingsView.qml" line="1983" />
         <source>Official Website</source>
         <translation>公式サイト</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2208" />
+        <location filename="../src/qml/SettingsView.qml" line="2007" />
         <source>Source Code</source>
         <translation>ソースコード</translation>
     </message>
     <message>
-        <location filename="../src/qml/SettingsView.qml" line="2232" />
+        <location filename="../src/qml/SettingsView.qml" line="2031" />
         <source>License</source>
         <translation>ライセンス</translation>
     </message>
@@ -1833,7 +1860,6 @@
     </message>
     <message>
         <location filename="../src/qml/SettingsView.qml" line="413" />
-        <location filename="../src/qml/SettingsView.qml" line="2038" />
         <source>Reset</source>
         <translation>リセット</translation>
     </message>
@@ -1841,7 +1867,7 @@
 <context>
     <name>SplashScreen</name>
     <message>
-        <location filename="../src/qml/SplashScreen.qml" line="79" />
+        <location filename="../src/qml/SplashScreen.qml" line="111" />
         <source>Native High-Fidelity Audio</source>
         <translation>ネイティブハイレゾオーディオ</translation>
     </message>
