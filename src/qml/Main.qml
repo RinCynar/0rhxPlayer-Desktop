@@ -391,7 +391,7 @@ ApplicationWindow {
                     width: rootContainer.width - (navRail.autoLayoutLocked ? manualRailWidth : navRail.targetRailWidth)
 
                     visible: !nowPlayingView.isFullyExpanded
-                    enabled: nowPlayingView.isFullyCollapsed
+                    enabled: !nowPlayingView.isOpen
 
                     // Background: 100% solid flat dark (no live blur, no gradient masks)
                     Rectangle {
@@ -404,7 +404,7 @@ ApplicationWindow {
                         id: mainStackLayout
                         objectName: "mainStackLayout"
                         anchors.fill: parent
-                        enabled: nowPlayingView.isFullyCollapsed
+                        enabled: !nowPlayingView.isOpen
                         visible: !nowPlayingView.isFullyExpanded
                         clip: true
 
