@@ -536,13 +536,10 @@ AudioEngine::AudioEngine(QObject *parent)
         });
     }
 
-    // Connect embedded lyrics found in audio stream (OGG/APE tags). Embedded
-    // lyrics take precedence over the same-name external LRC fallback.
+    // Connect embedded lyrics found in audio stream
     connect(m_worker, &AudioEngineWorker::embeddedLyricsFound, this, [this](const QString &lrc) {
-        if (m_lyricsModel && !lrc.trimmed().isEmpty()) {
-            if (!m_lyricsModel->hasLyrics() || m_lyricsModel->fromExternalFallback()) {
-                m_lyricsModel->loadLrcContent(lrc);
-            }
+        if (m_lyricsModel && !m_lyricsModel->hasLyrics()) {
+            m_lyricsModel->loadLrcContent(lrc);
         }
     }, Qt::QueuedConnection);
 
