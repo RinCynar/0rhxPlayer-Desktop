@@ -108,11 +108,12 @@ Item {
     visible: isOpen || yAnim.running
 
     Behavior on y {
-        NumberAnimation {
+        SpringAnimation {
             id: yAnim
-            duration: (root.isOpen ? 380 : 320)
-            easing.type: !root.isOpen ? Easing.OutCubic : Easing.OutBack
-            easing.overshoot: 1.12
+            spring: 170.0
+            damping: 17.0
+            mass: 1.0
+            epsilon: 0.25
         }
     }
 
@@ -177,7 +178,7 @@ Item {
     }
 
     // 100% Solid Flat dark background (Strictly Flat M3: no blur, no gradient masks)
-    // Extended downwards (+120px) to prevent bottom reveal during OutBack overshoot bounce
+    // Extended downwards (+120px) to prevent bottom reveal during spring overshoot bounce
     Rectangle {
         id: bgRect
         anchors.left: parent.left
