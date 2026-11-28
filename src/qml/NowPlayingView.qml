@@ -12,9 +12,12 @@ Item {
 
     property bool isOpen: false
     property bool showTrans: true
-    readonly property bool isAnimating: yAnim.running
-    readonly property bool isFullyExpanded: isOpen && !yAnim.running
-    readonly property bool isFullyCollapsed: !isOpen && !yAnim.running
+    property real springY: 0.0
+    property real springV: 0.0
+    property real lastSpringTick: 0.0
+    readonly property bool isAnimating: springTimer.running
+    readonly property bool isFullyExpanded: isOpen && !springTimer.running
+    readonly property bool isFullyCollapsed: !isOpen && !springTimer.running
     readonly property real slideProgress: height > 0 ? (1.0 - Math.max(0, Math.min(height, y)) / height) : (isOpen ? 1.0 : 0.0)
     readonly property bool hasLyrics: AudioEngine.lyrics.hasLyrics && AudioEngine.lyrics.count > 0
     signal closeRequested()
@@ -104,20 +107,40 @@ Item {
     }
 
     // Physical vertical translation (sliding from bottom edge to y: 0)
-    y: isOpen ? 0 : height
-    visible: isOpen || yAnim.running
+    // Bounded spring: manual integration with a clamped timestep.
+    // The Qt SpringAnimation diverges when its internal timestep exceeds the
+    // Euler stability limit, leaving the panel off-screen. A Timer with a
+    // clamped dt guarantees the spring settles to its target.
+    y: springY
+    visible: isOpen || springTimer.running
 
-    Behavior on y {
-        SpringAnimation {
-            id: yAnim
-            spring: 170.0
-            damping: 17.0
-            mass: 1.0
-            epsilon: 0.25
+    Timer {
+        id: springTimer
+        interval: 16
+        repeat: true
+        onTriggered: {
+            var now = Date.now()
+            var dt = (now - root.lastSpringTick) / 1000.0
+            root.lastSpringTick = now
+            if (dt <= 0.0 || dt > 0.05) dt = 0.016
+            var target = isOpen ? 0 : height
+            var force = -170.0 * (springY - target) - 17.0 * springV
+            springV += force * dt
+            springY += springV * dt
+            if (Math.abs(springY - target) < 0.5 && Math.abs(springV) < 0.5) {
+                springY = target
+                springV = 0.0
+                springTimer.stop()
+            }
         }
     }
 
     onIsOpenChanged: {
+        var target = isOpen ? 0 : height
+        if (Math.abs(springY - target) > 0.5) {
+            root.lastSpringTick = Date.now()
+            springTimer.start()
+        }
         if (isOpen && root.hasLyrics && AudioEngine.lyrics.activeIndex >= 0) {
             lyricsList.userInteracting = false;
             lyricSpringAnim.stop();
@@ -126,6 +149,16 @@ Item {
         } else if (!isOpen) {
             lyricSpringAnim.stop();
             scrollResumeTimer.stop();
+        }
+    }
+
+    Component.onCompleted: {
+        springY = isOpen ? 0 : height
+    }
+
+    onHeightChanged: {
+        if (!isOpen && !springTimer.running) {
+            springY = height
         }
     }
 
