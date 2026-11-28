@@ -41,21 +41,17 @@ Item {
 
     function resetAndApplySort() {
         if (selectedGroup || currentTab === "tracks" || currentTab === "titles") {
-            var key = ConfigManager.tracksSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortTracks(key);
+            sortCombo.currentValue = "title_asc";
+            LibraryManager.sortTracks("title_asc");
         } else if (currentTab === "albums") {
-            var key = ConfigManager.albumsSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortAlbums(key);
+            sortCombo.currentValue = "album_asc";
+            LibraryManager.sortAlbums("album_asc");
         } else if (currentTab === "artists") {
-            var key = ConfigManager.artistsSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortArtists(key);
+            sortCombo.currentValue = "artist_asc";
+            LibraryManager.sortArtists("artist_asc");
         } else if (currentTab === "folders") {
-            var key = ConfigManager.foldersSort;
-            sortCombo.currentValue = key;
-            LibraryManager.sortFolders(key);
+            sortCombo.currentValue = "folder_asc";
+            LibraryManager.sortFolders("folder_asc");
         }
     }
 
@@ -302,7 +298,7 @@ Item {
                             id: sortCombo
                             implicitWidth: 190
                             implicitHeight: 36
-                            currentValue: ConfigManager.tracksSort
+                            currentValue: "title_asc"
                             model: {
                                 if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                     return [
@@ -352,16 +348,12 @@ Item {
                                 if (!v) return;
                                 if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                     LibraryManager.sortTracks(v);
-                                    ConfigManager.setSortForTab(libraryRoot.currentTab, v);
                                 } else if (libraryRoot.currentTab === "albums") {
                                     LibraryManager.sortAlbums(v);
-                                    ConfigManager.setSortForTab("albums", v);
                                 } else if (libraryRoot.currentTab === "artists") {
                                     LibraryManager.sortArtists(v);
-                                    ConfigManager.setSortForTab("artists", v);
                                 } else if (libraryRoot.currentTab === "folders") {
                                     LibraryManager.sortFolders(v);
-                                    ConfigManager.setSortForTab("folders", v);
                                 }
                             }
                         }

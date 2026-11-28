@@ -45,10 +45,6 @@ class ConfigManager : public QObject {
     Q_PROPERTY(QString albumsViewMode READ albumsViewMode WRITE setAlbumsViewMode NOTIFY albumsViewModeChanged)
     Q_PROPERTY(QString artistsViewMode READ artistsViewMode WRITE setArtistsViewMode NOTIFY artistsViewModeChanged)
     Q_PROPERTY(QString foldersViewMode READ foldersViewMode WRITE setFoldersViewMode NOTIFY foldersViewModeChanged)
-    Q_PROPERTY(QString tracksSort READ tracksSort WRITE setTracksSort NOTIFY tracksSortChanged)
-    Q_PROPERTY(QString albumsSort READ albumsSort WRITE setAlbumsSort NOTIFY albumsSortChanged)
-    Q_PROPERTY(QString artistsSort READ artistsSort WRITE setArtistsSort NOTIFY artistsSortChanged)
-    Q_PROPERTY(QString foldersSort READ foldersSort WRITE setFoldersSort NOTIFY foldersSortChanged)
     Q_PROPERTY(QStringList searchHistory READ searchHistory NOTIFY searchHistoryChanged)
 
     // General
@@ -90,10 +86,6 @@ public:
     QString albumsViewMode() const { return m_albumsViewMode; }
     QString artistsViewMode() const { return m_artistsViewMode; }
     QString foldersViewMode() const { return m_foldersViewMode; }
-    QString tracksSort() const { return m_tracksSort; }
-    QString albumsSort() const { return m_albumsSort; }
-    QString artistsSort() const { return m_artistsSort; }
-    QString foldersSort() const { return m_foldersSort; }
     QStringList searchHistory() const { return m_searchHistory; }
     QString language() const { return m_language; }
     QString effectiveLanguage() const;
@@ -138,12 +130,6 @@ public:
     Q_INVOKABLE void setAlbumsViewMode(const QString &mode);
     Q_INVOKABLE void setArtistsViewMode(const QString &mode);
     Q_INVOKABLE void setFoldersViewMode(const QString &mode);
-    Q_INVOKABLE void setTracksSort(const QString &key);
-    Q_INVOKABLE void setAlbumsSort(const QString &key);
-    Q_INVOKABLE void setArtistsSort(const QString &key);
-    Q_INVOKABLE void setFoldersSort(const QString &key);
-    Q_INVOKABLE QString sortForTab(const QString &tab) const;
-    Q_INVOKABLE void setSortForTab(const QString &tab, const QString &key);
     Q_INVOKABLE QString viewModeForTab(const QString &tab) const;
     Q_INVOKABLE void setViewModeForTab(const QString &tab, const QString &mode);
 
@@ -181,10 +167,6 @@ signals:
     void albumsViewModeChanged(const QString &mode);
     void artistsViewModeChanged(const QString &mode);
     void foldersViewModeChanged(const QString &mode);
-    void tracksSortChanged(const QString &key);
-    void albumsSortChanged(const QString &key);
-    void artistsSortChanged(const QString &key);
-    void foldersSortChanged(const QString &key);
     void searchHistoryChanged();
     void languageChanged(const QString &language);
     void pluginSourceChanged(const QString &source);
@@ -218,10 +200,6 @@ private:
     QString m_albumsViewMode = "compact";
     QString m_artistsViewMode = "compact";
     QString m_foldersViewMode = "compact";
-    QString m_tracksSort = "title_asc";
-    QString m_albumsSort = "album_asc";
-    QString m_artistsSort = "artist_asc";
-    QString m_foldersSort = "folder_asc";
     QStringList m_searchHistory;
     QString m_language = "system";
     QString m_pluginSource = "https://raw.githubusercontent.com/RinCynar/0rhxPlayer-Plugins/main/index.md";

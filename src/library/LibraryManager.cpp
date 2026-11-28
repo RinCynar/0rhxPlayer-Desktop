@@ -1264,13 +1264,6 @@ void LibraryManager::rebuildLibraryModels()
     m_allFoldersModel->setAlbums(folders);
     emit allFoldersChanged();
 
-    // Re-apply persisted sort so a rescan refreshes data without discarding
-    // the user's selected sort field and direction.
-    sortTracks(ConfigManager::instance()->tracksSort());
-    sortAlbums(ConfigManager::instance()->albumsSort());
-    sortArtists(ConfigManager::instance()->artistsSort());
-    sortFolders(ConfigManager::instance()->foldersSort());
-
     if (!m_searchKeyword.isEmpty()) {
         search(m_searchKeyword);
     }
