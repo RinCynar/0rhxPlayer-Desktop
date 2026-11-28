@@ -16,14 +16,6 @@ Item {
     property string activeRenameId: ""
     property string activeRenameOriginalName: ""
 
-    // Playlist track sort state (field + direction, independent controls)
-    property string playlistSortField: "title"
-    property string playlistSortDir: "asc"
-
-    function applyPlaylistSort() {
-        LibraryManager.sortPlaylistTracks(playlistSortField + "_" + playlistSortDir);
-    }
-
     // Format track count string
     function formatCount(cnt) {
         if (cnt === 1) return qsTr("1 Track");
@@ -244,108 +236,36 @@ Item {
             }
         }
 
-        // In Detail View: Sorting Controls (independent field selector and direction toggle)
-        RowLayout {
+        // In Detail View: Sorting ComboBox (1:1 with Library Titles)
+        M3ComboBox {
+            id: playlistSortCombo
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             visible: root.selectedPlaylistId !== ""
-            spacing: 6
-
-            M3ComboBox {
-                id: playlistSortFieldCombo
-                implicitWidth: 130
-                implicitHeight: 36
-                currentValue: root.playlistSortField
-                model: [
-                    { value: "title", label: qsTr("Title") },
-                    { value: "artist", label: qsTr("Artist") },
-                    { value: "album", label: qsTr("Album") },
-                    { value: "date_modified", label: qsTr("Modified Time") },
-                    { value: "duration", label: qsTr("Duration") },
-                    { value: "bitrate", label: qsTr("Bitrate") },
-                    { value: "size", label: qsTr("File Size") }
-                ]
-                onValueChanged: function(v) {
-                    if (!v) return;
-                    root.playlistSortField = v;
-                    root.applyPlaylistSort();
-                }
-            }
-
-            Rectangle {
-                id: playlistSortDirToggle
-                implicitWidth: 68
-                implicitHeight: 36
-                radius: 18
-                color: Theme.surfaceContainer
-                border.width: 1
-                border.color: Theme.borderSubtle
-
-                readonly property bool isAsc: root.playlistSortDir === "asc"
-
-                function applyDirection(dir) {
-                    root.playlistSortDir = dir;
-                    root.applyPlaylistSort();
-                }
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 2
-
-                    Rectangle {
-                        width: 31
-                        height: 30
-                        radius: 15
-                        readonly property bool isCurrent: playlistSortDirToggle.isAsc
-                        color: isCurrent ? Theme.primary : (plDirAscMouse.containsMouse ? Theme.surfaceContainerHighest : "transparent")
-                        scale: plDirAscMouse.pressed ? 0.92 : 1.0
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                        Behavior on scale { NumberAnimation { duration: 100 } }
-
-                        SvgIcon {
-                            anchors.centerIn: parent
-                            width: 14
-                            height: 14
-                            source: "qrc:/assets/icons/arrow_up.svg"
-                            color: isCurrent ? Theme.colorOnPrimary : Theme.textPrimary
-                        }
-
-                        MouseArea {
-                            id: plDirAscMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: playlistSortDirToggle.applyDirection("asc")
-                        }
-                    }
-
-                    Rectangle {
-                        width: 31
-                        height: 30
-                        radius: 15
-                        readonly property bool isCurrent: !playlistSortDirToggle.isAsc
-                        color: isCurrent ? Theme.primary : (plDirDescMouse.containsMouse ? Theme.surfaceContainerHighest : "transparent")
-                        scale: plDirDescMouse.pressed ? 0.92 : 1.0
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                        Behavior on scale { NumberAnimation { duration: 100 } }
-
-                        SvgIcon {
-                            anchors.centerIn: parent
-                            width: 14
-                            height: 14
-                            source: "qrc:/assets/icons/arrow_down.svg"
-                            color: isCurrent ? Theme.colorOnPrimary : Theme.textPrimary
-                        }
-
-                        MouseArea {
-                            id: plDirDescMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: playlistSortDirToggle.applyDirection("desc")
-                        }
-                    }
-                }
+            implicitWidth: 190
+            implicitHeight: 36
+            currentValue: "title_asc"
+            model: [
+                { value: "title_asc", label: qsTr("Title (A-Z)") },
+                { value: "title_desc", label: qsTr("Title (Z-A)") },
+                { value: "artist_asc", label: qsTr("Artist (A-Z)") },
+                { value: "artist_desc", label: qsTr("Artist (Z-A)") },
+                { value: "album_asc", label: qsTr("Album (A-Z)") },
+                { value: "album_desc", label: qsTr("Album (Z-A)") },
+                { value: "date_added_desc", label: qsTr("Date Added (New-Old)") },
+                { value: "date_added_asc", label: qsTr("Date Added (Old-New)") },
+                { value: "date_modified_desc", label: qsTr("Date Modified (New-Old)") },
+                { value: "date_modified_asc", label: qsTr("Date Modified (Old-New)") },
+                { value: "bitrate_desc", label: qsTr("Bitrate (High-Low)") },
+                { value: "bitrate_asc", label: qsTr("Bitrate (Low-High)") },
+                { value: "duration_desc", label: qsTr("Duration (Long)") },
+                { value: "duration_asc", label: qsTr("Duration (Short)") },
+                { value: "size_desc", label: qsTr("File Size (Large-Small)") },
+                { value: "size_asc", label: qsTr("File Size (Small-Large)") }
+            ]
+            onValueChanged: function(v) {
+                if (!v) return;
+                LibraryManager.sortPlaylistTracks(v);
             }
         }
     }

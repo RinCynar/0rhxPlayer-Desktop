@@ -49,14 +49,6 @@ class ConfigManager : public QObject {
     Q_PROPERTY(QString albumsSort READ albumsSort WRITE setAlbumsSort NOTIFY albumsSortChanged)
     Q_PROPERTY(QString artistsSort READ artistsSort WRITE setArtistsSort NOTIFY artistsSortChanged)
     Q_PROPERTY(QString foldersSort READ foldersSort WRITE setFoldersSort NOTIFY foldersSortChanged)
-    Q_PROPERTY(QString tracksSortField READ tracksSortField NOTIFY tracksSortChanged)
-    Q_PROPERTY(QString tracksSortDir READ tracksSortDir NOTIFY tracksSortChanged)
-    Q_PROPERTY(QString albumsSortField READ albumsSortField NOTIFY albumsSortChanged)
-    Q_PROPERTY(QString albumsSortDir READ albumsSortDir NOTIFY albumsSortChanged)
-    Q_PROPERTY(QString artistsSortField READ artistsSortField NOTIFY artistsSortChanged)
-    Q_PROPERTY(QString artistsSortDir READ artistsSortDir NOTIFY artistsSortChanged)
-    Q_PROPERTY(QString foldersSortField READ foldersSortField NOTIFY foldersSortChanged)
-    Q_PROPERTY(QString foldersSortDir READ foldersSortDir NOTIFY foldersSortChanged)
     Q_PROPERTY(QStringList searchHistory READ searchHistory NOTIFY searchHistoryChanged)
 
     // General
@@ -102,14 +94,6 @@ public:
     QString albumsSort() const { return m_albumsSort; }
     QString artistsSort() const { return m_artistsSort; }
     QString foldersSort() const { return m_foldersSort; }
-    QString tracksSortField() const { return sortFieldOf(m_tracksSort); }
-    QString tracksSortDir() const { return sortDirOf(m_tracksSort); }
-    QString albumsSortField() const { return sortFieldOf(m_albumsSort); }
-    QString albumsSortDir() const { return sortDirOf(m_albumsSort); }
-    QString artistsSortField() const { return sortFieldOf(m_artistsSort); }
-    QString artistsSortDir() const { return sortDirOf(m_artistsSort); }
-    QString foldersSortField() const { return sortFieldOf(m_foldersSort); }
-    QString foldersSortDir() const { return sortDirOf(m_foldersSort); }
     QStringList searchHistory() const { return m_searchHistory; }
     QString language() const { return m_language; }
     QString effectiveLanguage() const;
@@ -160,14 +144,6 @@ public:
     Q_INVOKABLE void setFoldersSort(const QString &key);
     Q_INVOKABLE QString sortForTab(const QString &tab) const;
     Q_INVOKABLE void setSortForTab(const QString &tab, const QString &key);
-    Q_INVOKABLE void setTracksSortField(const QString &field);
-    Q_INVOKABLE void setTracksSortDir(const QString &dir);
-    Q_INVOKABLE void setAlbumsSortField(const QString &field);
-    Q_INVOKABLE void setAlbumsSortDir(const QString &dir);
-    Q_INVOKABLE void setArtistsSortField(const QString &field);
-    Q_INVOKABLE void setArtistsSortDir(const QString &dir);
-    Q_INVOKABLE void setFoldersSortField(const QString &field);
-    Q_INVOKABLE void setFoldersSortDir(const QString &dir);
     Q_INVOKABLE QString viewModeForTab(const QString &tab) const;
     Q_INVOKABLE void setViewModeForTab(const QString &tab, const QString &mode);
 
@@ -218,9 +194,6 @@ private:
     void loadSettings();
     void saveSettings();
     QVariantList defaultNavItems() const;
-
-    static QString sortFieldOf(const QString &key);
-    static QString sortDirOf(const QString &key);
 
     QVariantList m_allNavItems;
     QString m_nickname = "RinCynar";

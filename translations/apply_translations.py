@@ -95,15 +95,6 @@ translations_zh = {
     'System Tray Icon': '系统托盘常驻',
     'System shared mixer output': '系统共享混音输出',
     'Titles': '单曲',
-    'Title': '标题',
-    'Artist': '歌手',
-    'Album': '专辑',
-    'Modified Time': '修改时间',
-    'Duration': '时长',
-    'Bitrate': '比特率',
-    'File Size': '文件大小',
-    'Track Count': '曲目数量',
-    'Folder': '文件夹',
     'UI Language': '界面语言',
     'User Profile': '用户画像'
 }
@@ -203,15 +194,6 @@ translations_ja = {
     'System Tray Icon': 'システムトレイ常駐',
     'System shared mixer output': 'システム共有ミキサー出力',
     'Titles': '曲',
-    'Title': 'タイトル',
-    'Artist': 'アーティスト',
-    'Album': 'アルバム',
-    'Modified Time': '更新日時',
-    'Duration': '再生時間',
-    'Bitrate': 'ビットレート',
-    'File Size': 'ファイルサイズ',
-    'Track Count': 'トラック数',
-    'Folder': 'フォルダ',
     'UI Language': '表示言語',
     'User Profile': 'ユーザープロフィール'
 }
