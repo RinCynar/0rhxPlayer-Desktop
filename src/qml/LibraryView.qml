@@ -607,7 +607,7 @@ Item {
             // A. Empty State (When Library has 0 tracks)
             // ----------------------------------------------------------------
             Rectangle {
-                visible: LibraryManager.trackCount === 0 && !LibraryManager.isScanning
+                visible: LibraryManager.trackCount === 0
                 anchors.centerIn: parent
                 width: Math.min(parent.width - 64, 460)
                 height: 300
@@ -615,6 +615,8 @@ Item {
                 color: Theme.surfaceContainerLow
                 border.width: 1
                 border.color: Theme.borderSubtle
+                opacity: LibraryManager.isScanning ? 0.0 : 1.0
+                Behavior on opacity { NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     anchors.centerIn: parent
@@ -2276,18 +2278,29 @@ Item {
             z: 2
             anchors.fill: parent
             visible: libraryRoot.selectedGroup != null && LibraryManager.trackCount > 0
-            opacity: libraryRoot.selectedGroup != null ? 1.0 : 0.0
+            opacity: libraryRoot.selectedGroup != null && !LibraryManager.isScanning ? 1.0 : 0.0
             enabled: libraryRoot.selectedGroup != null
-            transform: Translate {
-                y: libraryRoot.selectedGroup != null ? 0 : 16
-                Behavior on y {
-                    NumberAnimation {
-                        duration: 250
-                        easing.type: (libraryRoot.selectedGroup != null ? Easing.OutBack : Easing.OutCubic)
-                        easing.overshoot: 1.15
+            transform: [
+                Translate {
+                    y: libraryRoot.selectedGroup != null ? 0 : 16
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: (libraryRoot.selectedGroup != null ? Easing.OutBack : Easing.OutCubic)
+                            easing.overshoot: 1.15
+                        }
+                    }
+                },
+                Translate {
+                    y: LibraryManager.isScanning ? 10 : 0
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Theme.motionDurationMedium
+                            easing.type: Easing.OutCubic
+                        }
                     }
                 }
-            }
+            ]
             Behavior on opacity { NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic } }
 
             Loader {
@@ -2306,18 +2319,29 @@ Item {
             z: 1
             anchors.fill: parent
             visible: libraryRoot.selectedGroup == null && LibraryManager.trackCount > 0
-            opacity: libraryRoot.selectedGroup == null ? 1.0 : 0.0
+            opacity: libraryRoot.selectedGroup == null && !LibraryManager.isScanning ? 1.0 : 0.0
             enabled: libraryRoot.selectedGroup == null
-            transform: Translate {
-                y: libraryRoot.selectedGroup == null ? 0 : -10
-                Behavior on y {
-                    NumberAnimation {
-                        duration: 250
-                        easing.type: (libraryRoot.selectedGroup == null ? Easing.OutBack : Easing.OutCubic)
-                        easing.overshoot: 1.15
+            transform: [
+                Translate {
+                    y: libraryRoot.selectedGroup == null ? 0 : -10
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: (libraryRoot.selectedGroup == null ? Easing.OutBack : Easing.OutCubic)
+                            easing.overshoot: 1.15
+                        }
+                    }
+                },
+                Translate {
+                    y: LibraryManager.isScanning ? 10 : 0
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Theme.motionDurationMedium
+                            easing.type: Easing.OutCubic
+                        }
                     }
                 }
-            }
+            ]
             Behavior on opacity { NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic } }
 
             // Tab 1: Single Tracks (Tracks)
@@ -2431,6 +2455,29 @@ Item {
                     active: !!libraryRoot.loadedTabs["folders"]
                     sourceComponent: foldersTabComponent
                 }
+            }
+        }
+
+        // --------------------------------------------------------------------
+        // 3. Library Rescan Loading Overlay (centered M3e Morphing Loader)
+        //    Covers only the main content area while scanning; non-interactive.
+        // --------------------------------------------------------------------
+        Item {
+            id: libraryLoader
+            objectName: "libraryLoader"
+            anchors.fill: parent
+            visible: opacity > 0.0
+            opacity: LibraryManager.isScanning ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic } }
+
+            M3eMorphingLoader {
+                id: libraryMorphingLoader
+                anchors.centerIn: parent
+                width: 40
+                height: 40
+                size: 40
+                color: Theme.primary
+                running: LibraryManager.isScanning
             }
         }
     }
