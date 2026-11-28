@@ -93,16 +93,6 @@ Rectangle {
         }
     }
 
-    // Background click handler for bottom bar empty areas
-    MouseArea {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        cursorShape: Qt.PointingHandCursor
-        onClicked: {
-            playerBar.toggleNowPlayingRequested();
-        }
-    }
-
     // ------------------------------------------------------------------------
     // Bottom Bar Controls Layout (1:1 原版紧凑排版)
     // ------------------------------------------------------------------------
@@ -227,7 +217,7 @@ Rectangle {
                             text: AudioEngine.currentTitle.length > 0 ? AudioEngine.currentTitle : "0rhxPlayer"
                             font.pixelSize: 14
                             font.bold: true
-                            color: textMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                            color: Theme.textPrimary
                             elide: Text.ElideRight
 
                             Behavior on color {
@@ -241,16 +231,6 @@ Rectangle {
                             font.pixelSize: 12
                             color: Theme.textMuted
                             elide: Text.ElideRight
-                        }
-                    }
-
-                    MouseArea {
-                        id: textMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            playerBar.toggleNowPlayingRequested();
                         }
                     }
                 }
