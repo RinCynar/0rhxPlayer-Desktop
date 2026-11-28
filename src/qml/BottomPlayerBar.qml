@@ -5,7 +5,6 @@ import rhx.audio 1.0
 import rhx.library 1.0
 import rhx.ui 1.0
 import rhx.theme 1.0
-import "components"
 
 Rectangle {
     id: playerBar
@@ -165,7 +164,7 @@ Rectangle {
                         }
                     }
 
-                    // When NowPlaying is collapsed: 48x48 cookie-shaped cover
+                    // When NowPlaying is collapsed: 48x48 Rounded Cover with 8px radius
                     Item {
                         id: coverThumbnail
                         anchors.fill: parent
@@ -176,10 +175,10 @@ Rectangle {
                             NumberAnimation { duration: 180 }
                         }
 
-                        M3CookieImage {
-                            id: coverCookie
-                            objectName: "coverCookie"
+                        RoundedImage {
                             anchors.fill: parent
+                            sourceSize: Qt.size(52, 52)
+                            radius: 8
                             source: (AudioEngine.hasCover && AudioEngine.currentCoverUrl.length > 0)
                                     ? AudioEngine.currentCoverUrl
                                     : ""
