@@ -293,6 +293,11 @@ void ConfigManager::loadSettings()
         m_foldersViewMode = "compact";
     }
 
+    m_tracksSort = settings.value("Library/TracksSort", "title_asc").toString();
+    m_albumsSort = settings.value("Library/AlbumsSort", "album_asc").toString();
+    m_artistsSort = settings.value("Library/ArtistsSort", "artist_asc").toString();
+    m_foldersSort = settings.value("Library/FoldersSort", "folder_asc").toString();
+
     // Search
     m_searchHistory = settings.value("Search/History").toStringList();
 
@@ -734,6 +739,71 @@ void ConfigManager::setViewModeForTab(const QString &tab, const QString &mode)
     else if (tab == "albums") setAlbumsViewMode(mode);
     else if (tab == "artists") setArtistsViewMode(mode);
     else if (tab == "folders") setFoldersViewMode(mode);
+}
+
+void ConfigManager::setTracksSort(const QString &sort)
+{
+    QString s = sort.trimmed();
+    if (s.isEmpty()) s = "title_asc";
+    if (m_tracksSort != s) {
+        m_tracksSort = s;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Library/TracksSort", m_tracksSort);
+        emit tracksSortChanged(m_tracksSort);
+    }
+}
+
+void ConfigManager::setAlbumsSort(const QString &sort)
+{
+    QString s = sort.trimmed();
+    if (s.isEmpty()) s = "album_asc";
+    if (m_albumsSort != s) {
+        m_albumsSort = s;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Library/AlbumsSort", m_albumsSort);
+        emit albumsSortChanged(m_albumsSort);
+    }
+}
+
+void ConfigManager::setArtistsSort(const QString &sort)
+{
+    QString s = sort.trimmed();
+    if (s.isEmpty()) s = "artist_asc";
+    if (m_artistsSort != s) {
+        m_artistsSort = s;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Library/ArtistsSort", m_artistsSort);
+        emit artistsSortChanged(m_artistsSort);
+    }
+}
+
+void ConfigManager::setFoldersSort(const QString &sort)
+{
+    QString s = sort.trimmed();
+    if (s.isEmpty()) s = "folder_asc";
+    if (m_foldersSort != s) {
+        m_foldersSort = s;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Library/FoldersSort", m_foldersSort);
+        emit foldersSortChanged(m_foldersSort);
+    }
+}
+
+QString ConfigManager::sortForTab(const QString &tab) const
+{
+    if (tab == "tracks" || tab == "titles") return m_tracksSort;
+    if (tab == "albums") return m_albumsSort;
+    if (tab == "artists") return m_artistsSort;
+    if (tab == "folders") return m_foldersSort;
+    return "title_asc";
+}
+
+void ConfigManager::setSortForTab(const QString &tab, const QString &sort)
+{
+    if (tab == "tracks" || tab == "titles") setTracksSort(sort);
+    else if (tab == "albums") setAlbumsSort(sort);
+    else if (tab == "artists") setArtistsSort(sort);
+    else if (tab == "folders") setFoldersSort(sort);
 }
 
 // General

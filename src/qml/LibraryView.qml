@@ -41,17 +41,13 @@ Item {
 
     function resetAndApplySort() {
         if (selectedGroup || currentTab === "tracks" || currentTab === "titles") {
-            sortCombo.currentValue = "title_asc";
-            LibraryManager.sortTracks("title_asc");
+            LibraryManager.sortTracks(ConfigManager.tracksSort);
         } else if (currentTab === "albums") {
-            sortCombo.currentValue = "album_asc";
-            LibraryManager.sortAlbums("album_asc");
+            LibraryManager.sortAlbums(ConfigManager.albumsSort);
         } else if (currentTab === "artists") {
-            sortCombo.currentValue = "artist_asc";
-            LibraryManager.sortArtists("artist_asc");
+            LibraryManager.sortArtists(ConfigManager.artistsSort);
         } else if (currentTab === "folders") {
-            sortCombo.currentValue = "folder_asc";
-            LibraryManager.sortFolders("folder_asc");
+            LibraryManager.sortFolders(ConfigManager.foldersSort);
         }
     }
 
@@ -298,7 +294,18 @@ Item {
                             id: sortCombo
                             implicitWidth: 190
                             implicitHeight: 36
-                            currentValue: "title_asc"
+                            currentValue: {
+                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                    return ConfigManager.tracksSort;
+                                } else if (libraryRoot.currentTab === "albums") {
+                                    return ConfigManager.albumsSort;
+                                } else if (libraryRoot.currentTab === "artists") {
+                                    return ConfigManager.artistsSort;
+                                } else if (libraryRoot.currentTab === "folders") {
+                                    return ConfigManager.foldersSort;
+                                }
+                                return "title_asc";
+                            }
                             model: {
                                 if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                     return [
@@ -346,6 +353,10 @@ Item {
                             }
                             onValueChanged: function(v) {
                                 if (!v) return;
+                                var effTab = (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles")
+                                    ? "tracks"
+                                    : libraryRoot.currentTab;
+                                ConfigManager.setSortForTab(effTab, v);
                                 if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                     LibraryManager.sortTracks(v);
                                 } else if (libraryRoot.currentTab === "albums") {
