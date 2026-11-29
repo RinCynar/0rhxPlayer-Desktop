@@ -1448,6 +1448,20 @@ Item {
                     delegate: Item {
                         width: trackGrid.cellWidth
                         height: trackGrid.cellHeight
+                        // Current sort field for the tracks/titles/group tab, parsed from the persisted composite key
+                        readonly property string currentTrackSortField: {
+                            var key = ConfigManager.tracksSort || "";
+                            var idx = key.lastIndexOf("_");
+                            if (idx < 0) return "";
+                            var field = key.substring(0, idx);
+                            if (field === "date_added") field = "date_modified";
+                            return field;
+                        }
+                        // Badge visibility flag. A readonly binding on the current sort field so
+                        // it is always correct, including under delegate recycling.
+                        // The badge uses `implicitWidth` (like the format badge) for layout size
+                        // and `opacity` for visibility.
+                        readonly property bool sortBadgeVisible: (currentTrackSortField === "size" || currentTrackSortField === "bitrate")
 
                         Rectangle {
                             anchors.fill: parent
@@ -1485,6 +1499,36 @@ Item {
                                         radius: parent.radius
                                         source: model.coverUrl || ""
                                         fallbackIcon: "qrc:/assets/icons/music_note.svg"
+                                    }
+
+                                    // Sort-value badge (file size / bitrate); overlaid bottom-left on the cover,
+                                    // shown only when sorted by that field. Uses `implicitWidth` for layout size
+                                    // and `opacity` for visibility so it stays correct under delegate recycling.
+                                    Rectangle {
+                                        id: cardSortBadgeRect
+                                        anchors.bottom: parent.bottom
+                                        anchors.left: parent.left
+                                        anchors.margins: 8
+                                        height: 20
+                                        radius: 6
+                                        implicitWidth: sortBadgeVisible ? (cardSortBadgeText.implicitWidth + 12) : 0
+                                        opacity: sortBadgeVisible ? 1 : 0
+                                        color: Theme.primaryContainer
+
+                                        Text {
+                                            id: cardSortBadgeText
+                                            anchors.centerIn: parent
+                                            text: {
+                                                if (currentTrackSortField === "size")
+                                                    return libraryRoot.formatFileSize(model.fileSizeBytes);
+                                                if (currentTrackSortField === "bitrate")
+                                                    return model.bitrateKbps > 0 ? model.bitrateKbps + " " + qsTr("kbps") : "—";
+                                                return "—";
+                                            }
+                                            font.pixelSize: 10
+                                            font.weight: Font.DemiBold
+                                            color: Theme.primary
+                                        }
                                     }
 
                                     // Hover Play Button (Bottom-right corner)
