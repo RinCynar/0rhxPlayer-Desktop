@@ -412,6 +412,26 @@ Item {
                             }
                         }
 
+                        // M3ComboBox assigns currentValue imperatively inside its onClicked,
+                        // which severs the `currentValue: parent.sortFieldValue` binding. After a
+                        // manual pick the binding is gone, so switching tabs leaves the combo
+                        // displaying a stale field from the previous tab. These handlers re-sync
+                        // the combo display whenever the active tab's field or direction changes,
+                        // restoring each tab's own valid default. _sortSyncing suppresses the
+                        // applySort side-effect that an imperative currentValue set would trigger.
+                        property bool _sortSyncing: false
+
+                        onSortFieldValueChanged: syncSortCombos()
+                        onSortDirValueChanged: syncSortCombos()
+
+                        function syncSortCombos() {
+                            if (_sortSyncing) return;
+                            _sortSyncing = true;
+                            sortFieldCombo.currentValue = sortFieldValue;
+                            sortDirCombo.currentValue = sortDirValue;
+                            _sortSyncing = false;
+                        }
+
                         // Field dropdown
                         M3ComboBox {
                             id: sortFieldCombo
@@ -420,7 +440,7 @@ Item {
                             currentValue: parent.sortFieldValue
                             model: parent.sortFieldModelForTab(parent.effSortTab)
                             onValueChanged: function(v) {
-                                if (!v) return;
+                                if (!v || parent._sortSyncing) return;
                                 parent.applySort();
                             }
                         }
@@ -436,7 +456,7 @@ Item {
                                 { value: "desc", label: qsTr("Descending") }
                             ]
                             onValueChanged: function(v) {
-                                if (!v) return;
+                                if (!v || parent._sortSyncing) return;
                                 parent.applySort();
                             }
                         }
@@ -794,6 +814,17 @@ Item {
                         if (field === "date_added") field = "date_modified";
                         return field;
                     }
+                    // Badge visibility flag. Set whenever the current sort field changes;
+                    // drives the badge `opacity` and `Layout.preferredWidth` bindings. A regular
+                    // property (not readonly) so its NOTIFY reliably re-evaluates the badge
+                    // bindings under reuseItems delegate recycling.
+                    property bool sortBadgeVisible: false
+                    onCurrentTrackSortFieldChanged: {
+                        sortBadgeVisible = (currentTrackSortField === "size" || currentTrackSortField === "bitrate");
+                    }
+                    Component.onCompleted: {
+                        sortBadgeVisible = (currentTrackSortField === "size" || currentTrackSortField === "bitrate");
+                    }
                     color: isSelected
                            ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.16)
                            : (isCurrent
@@ -912,13 +943,22 @@ Item {
                             spacing: 12
                             Layout.alignment: Qt.AlignVCenter
 
-                            // Sort-value badge (file size / bitrate); visible only when sorted by that field
+                            // Sort-value badge (file size / bitrate); shown only when sorted by that field.
+                            // `visible` is managed by Qt Quick Layouts (set to false for children with
+                            // zero effective layout width and not restored), so a declared `visible`
+                            // binding does not work under reuseItems delegate recycling and imperative
+                            // `visible` writes are overridden by the layout. Use `opacity` for
+                            // visibility and `Layout.preferredWidth` (0 hides, non-zero shows) for
+                            // layout space instead.
                             Rectangle {
-                                visible: trackCard.currentTrackSortField === "size" || trackCard.currentTrackSortField === "bitrate"
-                                radius: 6
-                                color: Theme.primaryContainer
+                                id: sortBadgeRect
+                                Layout.preferredWidth: trackCard.sortBadgeVisible ? (sortBadgeText.implicitWidth + 12) : 0
+                                Layout.preferredHeight: 20
                                 implicitWidth: sortBadgeText.implicitWidth + 12
                                 implicitHeight: 20
+                                opacity: trackCard.sortBadgeVisible ? 1 : 0
+                                radius: 6
+                                color: Theme.primaryContainer
 
                                 Text {
                                     id: sortBadgeText
