@@ -418,7 +418,7 @@ Item {
                             implicitWidth: 150
                             implicitHeight: 36
                             currentValue: parent.sortFieldValue
-                            model: sortFieldModelForTab(effSortTab)
+                            model: parent.sortFieldModelForTab(parent.effSortTab)
                             onValueChanged: function(v) {
                                 if (!v) return;
                                 parent.applySort();
