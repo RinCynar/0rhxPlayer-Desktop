@@ -569,6 +569,11 @@ void LibraryManager::parseMetadataItem(TrackItem &item)
             item.durationMs = static_cast<qint64>(seconds * 1000.0);
         }
 
+        // Read a small fixed chunk so BASS decodes audio and can report a
+        // real average bitrate; the attribute is unreliable on an untouched probe.
+        char probeChunk[65536];
+        BASS_ChannelGetData(probeStream, probeChunk, static_cast<DWORD>(sizeof(probeChunk)));
+
         float bassBitrate = 0.0f;
         if (BASS_ChannelGetAttribute(probeStream, BASS_ATTRIB_BITRATE, &bassBitrate) && bassBitrate > 0) {
             item.bitrateKbps = static_cast<int>(bassBitrate);
