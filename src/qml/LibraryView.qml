@@ -814,17 +814,13 @@ Item {
                         if (field === "date_added") field = "date_modified";
                         return field;
                     }
-                    // Badge visibility flag. Set whenever the current sort field changes;
-                    // drives the badge `opacity` and `Layout.preferredWidth` bindings. A regular
-                    // property (not readonly) so its NOTIFY reliably re-evaluates the badge
-                    // bindings under reuseItems delegate recycling.
-                    property bool sortBadgeVisible: false
-                    onCurrentTrackSortFieldChanged: {
-                        sortBadgeVisible = (currentTrackSortField === "size" || currentTrackSortField === "bitrate");
-                    }
-                    Component.onCompleted: {
-                        sortBadgeVisible = (currentTrackSortField === "size" || currentTrackSortField === "bitrate");
-                    }
+                    // Badge visibility flag. A readonly binding on the current sort field so
+                    // it is always correct, including under reuseItems delegate recycling.
+                    // The badge uses `implicitWidth` (like the format badge) for layout size
+                    // and `opacity` for visibility. Qt Quick Layouts sets `visible=false`
+                    // on layout children, so `opacity` is used instead of `visible` to
+                    // control whether the badge is shown.
+                    readonly property bool sortBadgeVisible: (currentTrackSortField === "size" || currentTrackSortField === "bitrate")
                     color: isSelected
                            ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.16)
                            : (isCurrent
@@ -944,17 +940,14 @@ Item {
                             Layout.alignment: Qt.AlignVCenter
 
                             // Sort-value badge (file size / bitrate); shown only when sorted by that field.
-                            // `visible` is managed by Qt Quick Layouts (set to false for children with
-                            // zero effective layout width and not restored), so a declared `visible`
-                            // binding does not work under reuseItems delegate recycling and imperative
-                            // `visible` writes are overridden by the layout. Use `opacity` for
-                            // visibility and `Layout.preferredWidth` (0 hides, non-zero shows) for
-                            // layout space instead.
+                            // Qt Quick Layouts sets `visible=false` on layout children, so `opacity`
+                            // controls visibility and `implicitWidth` controls layout space. When the
+                            // sort is size/bitrate, `implicitWidth` is non-zero and the badge takes
+                            // layout space with `opacity: 1`; otherwise `implicitWidth` is 0 and
+                            // `opacity` is 0, collapsing it. This mirrors the format badge pattern.
                             Rectangle {
                                 id: sortBadgeRect
-                                Layout.preferredWidth: trackCard.sortBadgeVisible ? (sortBadgeText.implicitWidth + 12) : 0
-                                Layout.preferredHeight: 20
-                                implicitWidth: sortBadgeText.implicitWidth + 12
+                                implicitWidth: trackCard.sortBadgeVisible ? (sortBadgeText.implicitWidth + 12) : 0
                                 implicitHeight: 20
                                 opacity: trackCard.sortBadgeVisible ? 1 : 0
                                 radius: 6
