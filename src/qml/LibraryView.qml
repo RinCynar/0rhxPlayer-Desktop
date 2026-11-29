@@ -290,83 +290,111 @@ Item {
                     RowLayout {
                         spacing: 10
 
-                        // Sorting ComboBox
-                        M3ComboBox {
-                            id: sortCombo
-                            implicitWidth: 190
-                            implicitHeight: 36
-                            currentValue: {
-                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                    return ConfigManager.tracksSort;
-                                } else if (libraryRoot.currentTab === "albums") {
-                                    return ConfigManager.albumsSort;
-                                } else if (libraryRoot.currentTab === "artists") {
-                                    return ConfigManager.artistsSort;
-                                } else if (libraryRoot.currentTab === "folders") {
-                                    return ConfigManager.foldersSort;
-                                }
-                                return "title_asc";
+                        // Effective sort tab: drill-down groups and tracks/titles resolve to "tracks"
+                        readonly property string effSortTab: (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles")
+                                                              ? "tracks" : libraryRoot.currentTab
+
+                        // Currently persisted composite sort key ("field_direction") for the effective tab
+                        function currentSortKey() {
+                            if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                return ConfigManager.tracksSort;
+                            } else if (libraryRoot.currentTab === "albums") {
+                                return ConfigManager.albumsSort;
+                            } else if (libraryRoot.currentTab === "artists") {
+                                return ConfigManager.artistsSort;
+                            } else if (libraryRoot.currentTab === "folders") {
+                                return ConfigManager.foldersSort;
                             }
+                            return "title_asc";
+                        }
+
+                        // Field part of the persisted key, mapping the removed "date_added" to "date_modified"
+                        readonly property string sortFieldValue: {
+                            var key = currentSortKey();
+                            var idx = key.lastIndexOf("_");
+                            if (idx < 0) return "title";
+                            var field = key.substring(0, idx);
+                            if (field === "date_added") field = "date_modified";
+                            return field;
+                        }
+
+                        // Direction part of the persisted key ("asc"/"desc")
+                        readonly property string sortDirValue: {
+                            var key = currentSortKey();
+                            var idx = key.lastIndexOf("_");
+                            if (idx < 0) return "asc";
+                            return key.substring(idx + 1);
+                        }
+
+                        // Recompute composite key and apply it (per-tab persistence + immediate sorting)
+                        function applySort() {
+                            var composed = sortFieldCombo.currentValue + "_" + sortDirCombo.currentValue;
+                            ConfigManager.setSortForTab(effSortTab, composed);
+                            if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                                LibraryManager.sortTracks(composed);
+                            } else if (libraryRoot.currentTab === "albums") {
+                                LibraryManager.sortAlbums(composed);
+                            } else if (libraryRoot.currentTab === "artists") {
+                                LibraryManager.sortArtists(composed);
+                            } else if (libraryRoot.currentTab === "folders") {
+                                LibraryManager.sortFolders(composed);
+                            }
+                        }
+
+                        // Field dropdown
+                        M3ComboBox {
+                            id: sortFieldCombo
+                            implicitWidth: 150
+                            implicitHeight: 36
+                            currentValue: parent.sortFieldValue
                             model: {
                                 if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                     return [
-                                        { value: "title_asc", label: qsTr("Title (A-Z)") },
-                                        { value: "title_desc", label: qsTr("Title (Z-A)") },
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "album_asc", label: qsTr("Album (A-Z)") },
-                                        { value: "album_desc", label: qsTr("Album (Z-A)") },
-                                        { value: "date_added_desc", label: qsTr("Date Added (New-Old)") },
-                                        { value: "date_added_asc", label: qsTr("Date Added (Old-New)") },
-                                        { value: "date_modified_desc", label: qsTr("Date Modified (New-Old)") },
-                                        { value: "date_modified_asc", label: qsTr("Date Modified (Old-New)") },
-                                        { value: "bitrate_desc", label: qsTr("Bitrate (High-Low)") },
-                                        { value: "bitrate_asc", label: qsTr("Bitrate (Low-High)") },
-                                        { value: "duration_desc", label: qsTr("Duration (Long)") },
-                                        { value: "duration_asc", label: qsTr("Duration (Short)") },
-                                        { value: "size_desc", label: qsTr("File Size (Large-Small)") },
-                                        { value: "size_asc", label: qsTr("File Size (Small-Large)") }
+                                        { value: "title", label: qsTr("Title") },
+                                        { value: "artist", label: qsTr("Artist") },
+                                        { value: "album", label: qsTr("Album") },
+                                        { value: "date_modified", label: qsTr("Modified time") },
+                                        { value: "duration", label: qsTr("Duration") },
+                                        { value: "bitrate", label: qsTr("Bitrate") },
+                                        { value: "size", label: qsTr("File size") }
                                     ];
                                 } else if (libraryRoot.currentTab === "albums") {
                                     return [
-                                        { value: "album_asc", label: qsTr("Album (A-Z)") },
-                                        { value: "album_desc", label: qsTr("Album (Z-A)") },
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
+                                        { value: "album", label: qsTr("Album name") },
+                                        { value: "artist", label: qsTr("Artist") },
+                                        { value: "track_count", label: qsTr("Track count") }
                                     ];
                                 } else if (libraryRoot.currentTab === "artists") {
                                     return [
-                                        { value: "artist_asc", label: qsTr("Artist (A-Z)") },
-                                        { value: "artist_desc", label: qsTr("Artist (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
+                                        { value: "artist", label: qsTr("Artist name") },
+                                        { value: "track_count", label: qsTr("Track count") }
                                     ];
                                 } else {
                                     return [
-                                        { value: "folder_asc", label: qsTr("Folder (A-Z)") },
-                                        { value: "folder_desc", label: qsTr("Folder (Z-A)") },
-                                        { value: "track_count_desc", label: qsTr("Tracks (High-Low)") },
-                                        { value: "track_count_asc", label: qsTr("Tracks (Low-High)") }
+                                        { value: "folder", label: qsTr("Folder name") },
+                                        { value: "track_count", label: qsTr("Track count") }
                                     ];
                                 }
                             }
                             onValueChanged: function(v) {
                                 if (!v) return;
-                                var effTab = (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles")
-                                    ? "tracks"
-                                    : libraryRoot.currentTab;
-                                ConfigManager.setSortForTab(effTab, v);
-                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                    LibraryManager.sortTracks(v);
-                                } else if (libraryRoot.currentTab === "albums") {
-                                    LibraryManager.sortAlbums(v);
-                                } else if (libraryRoot.currentTab === "artists") {
-                                    LibraryManager.sortArtists(v);
-                                } else if (libraryRoot.currentTab === "folders") {
-                                    LibraryManager.sortFolders(v);
-                                }
+                                parent.applySort();
+                            }
+                        }
+
+                        // Direction dropdown
+                        M3ComboBox {
+                            id: sortDirCombo
+                            implicitWidth: 130
+                            implicitHeight: 36
+                            currentValue: parent.sortDirValue
+                            model: [
+                                { value: "asc", label: qsTr("Ascending") },
+                                { value: "desc", label: qsTr("Descending") }
+                            ]
+                            onValueChanged: function(v) {
+                                if (!v) return;
+                                parent.applySort();
                             }
                         }
 
