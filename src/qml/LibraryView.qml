@@ -81,6 +81,14 @@ Item {
         return m + ":" + (s < 10 ? "0" : "") + s;
     }
 
+    function formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return "—";
+        if (bytes < 1024) return bytes + " " + qsTr("B");
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " " + qsTr("KB");
+        if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " " + qsTr("MB");
+        return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " " + qsTr("GB");
+    }
+
     function formatCount(cnt) {
         if (cnt === 1) return qsTr("1 Track");
         return cnt + " " + qsTr("Tracks");
@@ -777,6 +785,15 @@ Item {
                     radius: 14
                     readonly property bool isCurrent: AudioEngine.currentTrack === model.path
                     readonly property bool isSelected: libraryRoot.isTrackSelected(model.path)
+                    // Current sort field for the tracks/titles/group tab, parsed from the persisted composite key
+                    readonly property string currentTrackSortField: {
+                        var key = ConfigManager.tracksSort || "";
+                        var idx = key.lastIndexOf("_");
+                        if (idx < 0) return "";
+                        var field = key.substring(0, idx);
+                        if (field === "date_added") field = "date_modified";
+                        return field;
+                    }
                     color: isSelected
                            ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.16)
                            : (isCurrent
@@ -890,10 +907,34 @@ Item {
                             }
                         }
 
-                        // Right Slot: Format Badge Pill & Monospace Duration
+                        // Right Slot: Sort-value badge, Format Badge Pill & Monospace Duration
                         RowLayout {
                             spacing: 12
                             Layout.alignment: Qt.AlignVCenter
+
+                            // Sort-value badge (file size / bitrate); visible only when sorted by that field
+                            Rectangle {
+                                visible: trackCard.currentTrackSortField === "size" || trackCard.currentTrackSortField === "bitrate"
+                                radius: 6
+                                color: Theme.primaryContainer
+                                implicitWidth: sortBadgeText.implicitWidth + 12
+                                implicitHeight: 20
+
+                                Text {
+                                    id: sortBadgeText
+                                    anchors.centerIn: parent
+                                    text: {
+                                        if (trackCard.currentTrackSortField === "size")
+                                            return libraryRoot.formatFileSize(model.fileSizeBytes);
+                                        if (trackCard.currentTrackSortField === "bitrate")
+                                            return model.bitrateKbps > 0 ? model.bitrateKbps + " " + qsTr("kbps") : "—";
+                                        return "—";
+                                    }
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                    color: Theme.primary
+                                }
+                            }
 
                             Rectangle {
                                 radius: 4
