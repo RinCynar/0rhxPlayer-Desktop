@@ -294,6 +294,52 @@ Item {
                         readonly property string effSortTab: (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles")
                                                               ? "tracks" : libraryRoot.currentTab
 
+                        // Per-tab field option list (single source of truth for the field dropdown model and validation)
+                        function sortFieldModelForTab(tab) {
+                            if (tab === "albums") {
+                                return [
+                                    { value: "album", label: qsTr("Album name") },
+                                    { value: "artist", label: qsTr("Artist") },
+                                    { value: "track_count", label: qsTr("Track count") }
+                                ];
+                            } else if (tab === "artists") {
+                                return [
+                                    { value: "artist", label: qsTr("Artist name") },
+                                    { value: "track_count", label: qsTr("Track count") }
+                                ];
+                            } else if (tab === "folders") {
+                                return [
+                                    { value: "folder", label: qsTr("Folder name") },
+                                    { value: "track_count", label: qsTr("Track count") }
+                                ];
+                            }
+                            return [
+                                { value: "title", label: qsTr("Title") },
+                                { value: "artist", label: qsTr("Artist") },
+                                { value: "album", label: qsTr("Album") },
+                                { value: "date_modified", label: qsTr("Modified time") },
+                                { value: "duration", label: qsTr("Duration") },
+                                { value: "bitrate", label: qsTr("Bitrate") },
+                                { value: "size", label: qsTr("File size") }
+                            ];
+                        }
+
+                        // Default field for a tab, used when the persisted key has no valid field for that tab
+                        function sortDefaultFieldForTab(tab) {
+                            if (tab === "albums") return "album";
+                            if (tab === "artists") return "artist";
+                            if (tab === "folders") return "folder";
+                            return "title";
+                        }
+
+                        // Valid field values for the effective tab (derived from the shared field model)
+                        readonly property var sortValidFields: {
+                            var model = sortFieldModelForTab(effSortTab);
+                            var fields = [];
+                            for (var i = 0; i < model.length; i++) fields.push(model[i].value);
+                            return fields;
+                        }
+
                         // Currently persisted composite sort key ("field_direction") for the effective tab
                         function currentSortKey() {
                             if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
@@ -308,22 +354,39 @@ Item {
                             return "title_asc";
                         }
 
-                        // Field part of the persisted key, mapping the removed "date_added" to "date_modified"
+                        // Field part of the persisted key, mapping the removed "date_added" to "date_modified";
+                        // validated against the active tab's field model, falling back to the tab default when absent.
                         readonly property string sortFieldValue: {
                             var key = currentSortKey();
                             var idx = key.lastIndexOf("_");
-                            if (idx < 0) return "title";
-                            var field = key.substring(0, idx);
-                            if (field === "date_added") field = "date_modified";
-                            return field;
+                            var field;
+                            if (idx < 0) {
+                                field = "";
+                            } else {
+                                field = key.substring(0, idx);
+                                if (field === "date_added") field = "date_modified";
+                            }
+                            if (sortValidFields.indexOf(field) !== -1) return field;
+                            return sortDefaultFieldForTab(effSortTab);
                         }
 
-                        // Direction part of the persisted key ("asc"/"desc")
+                        // Direction part of the persisted key ("asc"/"desc");
+                        // when the field is not valid for this tab, the direction falls back to its default too.
                         readonly property string sortDirValue: {
                             var key = currentSortKey();
                             var idx = key.lastIndexOf("_");
+                            var field;
+                            if (idx < 0) {
+                                field = "";
+                            } else {
+                                field = key.substring(0, idx);
+                                if (field === "date_added") field = "date_modified";
+                            }
+                            if (sortValidFields.indexOf(field) === -1) return "asc";
                             if (idx < 0) return "asc";
-                            return key.substring(idx + 1);
+                            var dir = key.substring(idx + 1);
+                            if (dir === "asc" || dir === "desc") return dir;
+                            return "asc";
                         }
 
                         // Recompute composite key and apply it (per-tab persistence + immediate sorting)
@@ -347,35 +410,7 @@ Item {
                             implicitWidth: 150
                             implicitHeight: 36
                             currentValue: parent.sortFieldValue
-                            model: {
-                                if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                    return [
-                                        { value: "title", label: qsTr("Title") },
-                                        { value: "artist", label: qsTr("Artist") },
-                                        { value: "album", label: qsTr("Album") },
-                                        { value: "date_modified", label: qsTr("Modified time") },
-                                        { value: "duration", label: qsTr("Duration") },
-                                        { value: "bitrate", label: qsTr("Bitrate") },
-                                        { value: "size", label: qsTr("File size") }
-                                    ];
-                                } else if (libraryRoot.currentTab === "albums") {
-                                    return [
-                                        { value: "album", label: qsTr("Album name") },
-                                        { value: "artist", label: qsTr("Artist") },
-                                        { value: "track_count", label: qsTr("Track count") }
-                                    ];
-                                } else if (libraryRoot.currentTab === "artists") {
-                                    return [
-                                        { value: "artist", label: qsTr("Artist name") },
-                                        { value: "track_count", label: qsTr("Track count") }
-                                    ];
-                                } else {
-                                    return [
-                                        { value: "folder", label: qsTr("Folder name") },
-                                        { value: "track_count", label: qsTr("Track count") }
-                                    ];
-                                }
-                            }
+                            model: sortFieldModelForTab(effSortTab)
                             onValueChanged: function(v) {
                                 if (!v) return;
                                 parent.applySort();
