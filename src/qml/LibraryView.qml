@@ -8,6 +8,7 @@ import rhx.ui 1.0
 import rhx.config 1.0
 import rhx.theme 1.0
 import rhx.i18n 1.0
+import "components"
 
 Item {
     id: libraryRoot
