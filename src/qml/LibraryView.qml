@@ -34,6 +34,7 @@ Item {
     }
     property var selectedGroup: null    // null | { type: "album"|"artist"|"folder", name: "", subTitle: "", coverUrl: "" }
     property var loadedTabs: ({ "tracks": true, "titles": true })
+    property bool isSorting: false
     property bool detailsLoaded: false
     property bool gridModeLoaded: activeTabMode !== "list"
 
@@ -401,6 +402,7 @@ Item {
 
                         // Recompute composite key and apply it (per-tab persistence + immediate sorting)
                         function applySort(dir) {
+                            libraryRoot.isSorting = true;
                             var direction = (typeof dir === "string" && dir) ? dir : sortDirValue;
                             var composed = sortFieldCombo.currentValue + "_" + direction;
                             ConfigManager.setSortForTab(effSortTab, composed);
@@ -413,6 +415,7 @@ Item {
                             } else if (libraryRoot.currentTab === "folders") {
                                 LibraryManager.sortFolders(composed);
                             }
+                            Qt.callLater(function() { libraryRoot.isSorting = false; });
                         }
 
                         // M3ComboBox assigns currentValue imperatively inside its onClicked,
@@ -2677,7 +2680,7 @@ Item {
             objectName: "libraryLoader"
             anchors.fill: parent
             visible: opacity > 0.0
-            opacity: LibraryManager.isScanning ? 1.0 : 0.0
+            opacity: (LibraryManager.isScanning || libraryRoot.isSorting) ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: Theme.motionDurationMedium; easing.type: Easing.OutCubic } }
 
             M3eMorphingLoader {
@@ -2687,7 +2690,7 @@ Item {
                 height: 40
                 size: 40
                 color: Theme.primary
-                running: LibraryManager.isScanning
+                running: (LibraryManager.isScanning || libraryRoot.isSorting)
             }
         }
     }
