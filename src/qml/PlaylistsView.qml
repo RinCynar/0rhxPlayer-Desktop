@@ -465,7 +465,7 @@ Item {
                                     anchors.left: parent.left
                                     anchors.margins: 8
                                     radius: 4
-                                    color: "#B3000000"
+                                    color: Theme.primaryContainer
                                     implicitWidth: plCountText.implicitWidth + 10
                                     implicitHeight: 20
 
@@ -475,7 +475,7 @@ Item {
                                         text: root.formatCount(model.trackCount)
                                         font.pixelSize: 10
                                         font.bold: true
-                                        color: "#FFFFFF"
+                                        color: Theme.primary
                                     }
                                 }
                             }

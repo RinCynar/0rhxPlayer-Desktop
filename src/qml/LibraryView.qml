@@ -1757,7 +1757,7 @@ Item {
                                         height: 20
                                         width: albBadgeText.implicitWidth + 14
                                         radius: 6
-                                        color: "#B3000000"
+                                        color: Theme.primaryContainer
 
                                         Text {
                                             id: albBadgeText
@@ -1765,7 +1765,7 @@ Item {
                                             text: model.trackCount + " " + qsTr("Tracks")
                                             font.pixelSize: 10
                                             font.weight: Font.DemiBold
-                                            color: "#FFFFFF"
+                                            color: Theme.primary
                                         }
                                     }
 
@@ -1773,7 +1773,7 @@ Item {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: 16
-                                        color: "#30000000"
+                                        color: Qt.rgba(Theme.colorOnSurface.r, Theme.colorOnSurface.g, Theme.colorOnSurface.b, 0.19)
                                         visible: opacity > 0
                                         opacity: (agMouse.containsMouse || albPlayBtnMouse.containsMouse) ? 1.0 : 0.0
 

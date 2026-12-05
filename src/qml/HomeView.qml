@@ -1058,7 +1058,7 @@ ScrollView {
                                         height: 20
                                         width: badgeText.implicitWidth + 14
                                         radius: 6
-                                        color: "#B3000000"
+                                        color: Theme.primaryContainer
 
                                         Text {
                                             id: badgeText
@@ -1066,7 +1066,7 @@ ScrollView {
                                             text: model.trackCount + " " + qsTr("Tracks")
                                             font.pixelSize: 10
                                             font.weight: Font.DemiBold
-                                            color: "#FFFFFF"
+                                            color: Theme.primary
                                         }
                                     }
 
@@ -1074,7 +1074,7 @@ ScrollView {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: 16
-                                        color: "#30000000"
+                                        color: Qt.rgba(Theme.colorOnSurface.r, Theme.colorOnSurface.g, Theme.colorOnSurface.b, 0.19)
                                         visible: opacity > 0
                                         opacity: (albumCardMouse.containsMouse || playBtnMouse.containsMouse) ? 1.0 : 0.0
 

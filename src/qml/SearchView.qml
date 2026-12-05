@@ -891,7 +891,7 @@ Item {
                         anchors.left: parent.left
                         anchors.margins: 6
                         radius: 4
-                        color: "#B3000000"
+                        color: Theme.primaryContainer
                         implicitWidth: albCountText.implicitWidth + 8
                         implicitHeight: 18
 
@@ -901,7 +901,7 @@ Item {
                             text: searchRoot.formatCount(model.trackCount)
                             font.pixelSize: 9
                             font.bold: true
-                            color: "#FFFFFF"
+                            color: Theme.primary
                         }
                     }
 
