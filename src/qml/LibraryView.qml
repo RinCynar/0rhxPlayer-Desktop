@@ -297,6 +297,7 @@ Item {
 
                     // Right Actions Toolbar
                     RowLayout {
+                        id: sortToolbar
                         spacing: 10
 
                         // Effective sort tab: drill-down groups and tracks/titles resolve to "tracks"
@@ -465,13 +466,13 @@ Item {
                                 anchors.centerIn: parent
                                 width: 16
                                 height: 16
-                                source: parent.sortDirValue === "asc" ? "qrc:/assets/icons/arrow_up.svg" : "qrc:/assets/icons/arrow_down.svg"
+                                source: sortToolbar.sortDirValue === "asc" ? "qrc:/assets/icons/arrow_up.svg" : "qrc:/assets/icons/arrow_down.svg"
                                 color: Theme.textPrimary
                             }
 
                             ToolTip {
                                 id: sortDirTooltip
-                                text: parent.sortDirValue === "asc" ? qsTr("Ascending") : qsTr("Descending")
+                                text: sortToolbar.sortDirValue === "asc" ? qsTr("Ascending") : qsTr("Descending")
                             }
 
                             MouseArea {
@@ -480,8 +481,8 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    var newDir = parent.sortDirValue === "asc" ? "desc" : "asc";
-                                    parent.applySort(newDir);
+                                    var newDir = sortToolbar.sortDirValue === "asc" ? "desc" : "asc";
+                                    sortToolbar.applySort(newDir);
                                 }
                                 onEntered: sortDirTooltip.show()
                                 onExited: sortDirTooltip.hide()
