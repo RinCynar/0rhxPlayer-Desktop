@@ -144,8 +144,8 @@ Item {
         if (isOpen && root.hasLyrics && AudioEngine.lyrics.activeIndex >= 0) {
             lyricsList.userInteracting = false;
             lyricSpringAnim.stop();
-            lyricsList.positionViewAtIndex(AudioEngine.lyrics.activeIndex, ListView.Center);
             lyricsList.currentIndex = AudioEngine.lyrics.activeIndex;
+            root.scrollToIndex(AudioEngine.lyrics.activeIndex, true);
         } else if (!isOpen) {
             lyricSpringAnim.stop();
             scrollResumeTimer.stop();
