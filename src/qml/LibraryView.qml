@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import rhx.audio 1.0
@@ -398,8 +399,9 @@ Item {
                         }
 
                         // Recompute composite key and apply it (per-tab persistence + immediate sorting)
-                        function applySort() {
-                            var composed = sortFieldCombo.currentValue + "_" + sortDirCombo.currentValue;
+                        function applySort(dir) {
+                            var direction = (typeof dir === "string" && dir) ? dir : sortDirValue;
+                            var composed = sortFieldCombo.currentValue + "_" + direction;
                             ConfigManager.setSortForTab(effSortTab, composed);
                             if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
                                 LibraryManager.sortTracks(composed);
@@ -416,19 +418,20 @@ Item {
                         // which severs the `currentValue: parent.sortFieldValue` binding. After a
                         // manual pick the binding is gone, so switching tabs leaves the combo
                         // displaying a stale field from the previous tab. These handlers re-sync
-                        // the combo display whenever the active tab's field or direction changes,
-                        // restoring each tab's own valid default. _sortSyncing suppresses the
-                        // applySort side-effect that an imperative currentValue set would trigger.
+                        // the field combo display whenever the active tab's field or direction
+                        // changes, restoring each tab's own valid default. The direction toggle
+                        // button binds directly to sortDirValue and follows it automatically.
+                        // _sortSyncing suppresses the applySort side-effect that an imperative
+                        // currentValue set would trigger.
                         property bool _sortSyncing: false
 
-                        onSortFieldValueChanged: syncSortCombos()
-                        onSortDirValueChanged: syncSortCombos()
+                        onSortFieldValueChanged: syncSortControls()
+                        onSortDirValueChanged: syncSortControls()
 
-                        function syncSortCombos() {
+                        function syncSortControls() {
                             if (_sortSyncing) return;
                             _sortSyncing = true;
                             sortFieldCombo.currentValue = sortFieldValue;
-                            sortDirCombo.currentValue = sortDirValue;
                             _sortSyncing = false;
                         }
 
@@ -445,19 +448,43 @@ Item {
                             }
                         }
 
-                        // Direction dropdown
-                        M3ComboBox {
-                            id: sortDirCombo
-                            implicitWidth: 130
+                        // Direction toggle button
+                        Rectangle {
+                            implicitWidth: 36
                             implicitHeight: 36
-                            currentValue: parent.sortDirValue
-                            model: [
-                                { value: "asc", label: qsTr("Ascending") },
-                                { value: "desc", label: qsTr("Descending") }
-                            ]
-                            onValueChanged: function(v) {
-                                if (!v || parent._sortSyncing) return;
-                                parent.applySort();
+                            radius: 18
+                            color: sortDirMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                            border.width: 1
+                            border.color: Theme.borderSubtle
+                            scale: sortDirMouse.pressed ? 0.94 : 1.0
+
+                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            Behavior on color { ColorAnimation { duration: 120 } }
+
+                            SvgIcon {
+                                anchors.centerIn: parent
+                                width: 16
+                                height: 16
+                                source: parent.sortDirValue === "asc" ? "qrc:/assets/icons/arrow_up.svg" : "qrc:/assets/icons/arrow_down.svg"
+                                color: Theme.textPrimary
+                            }
+
+                            ToolTip {
+                                id: sortDirTooltip
+                                text: parent.sortDirValue === "asc" ? qsTr("Ascending") : qsTr("Descending")
+                            }
+
+                            MouseArea {
+                                id: sortDirMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var newDir = parent.sortDirValue === "asc" ? "desc" : "asc";
+                                    parent.applySort(newDir);
+                                }
+                                onEntered: sortDirTooltip.show()
+                                onExited: sortDirTooltip.hide()
                             }
                         }
 
