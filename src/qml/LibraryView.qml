@@ -35,6 +35,7 @@ Item {
     property var selectedGroup: null    // null | { type: "album"|"artist"|"folder", name: "", subTitle: "", coverUrl: "" }
     property var loadedTabs: ({ "tracks": true, "titles": true })
     property bool isSorting: false
+    property string _sortPendingKey: ""
     property bool detailsLoaded: false
     property bool gridModeLoaded: activeTabMode !== "list"
 
@@ -173,6 +174,38 @@ Item {
         var pos = mouseArea.mapToItem(null, mouse.x, mouse.y);
         if (typeof m3ContextMenu !== "undefined") {
             m3ContextMenu.show(pos.x, pos.y, selectedTrackPaths, title, artist, ctx || "library");
+        }
+    }
+
+    // Sort transition sequencer: fade out content, then dispatch the sort,
+    // show the loader briefly, then fade content back in. The fade-out
+    // interval matches the opacity Behavior (motionDurationMedium); the
+    // loader display uses motionDurationSlow to allow the model reset and
+    // cover image cache lookups to complete before the content reappears.
+    Timer {
+        id: sortDispatchTimer
+        repeat: false
+        onTriggered: {
+            if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
+                LibraryManager.sortTracks(libraryRoot._sortPendingKey);
+            } else if (libraryRoot.currentTab === "albums") {
+                LibraryManager.sortAlbums(libraryRoot._sortPendingKey);
+            } else if (libraryRoot.currentTab === "artists") {
+                LibraryManager.sortArtists(libraryRoot._sortPendingKey);
+            } else if (libraryRoot.currentTab === "folders") {
+                LibraryManager.sortFolders(libraryRoot._sortPendingKey);
+            }
+            sortFadeInTimer.interval = Theme.motionDurationSlow;
+            sortFadeInTimer.restart();
+        }
+    }
+
+    Timer {
+        id: sortFadeInTimer
+        repeat: false
+        onTriggered: {
+            libraryRoot.isSorting = false;
+            libraryRoot._sortPendingKey = "";
         }
     }
 
@@ -400,22 +433,19 @@ Item {
                             return "asc";
                         }
 
-                        // Recompute composite key and apply it (per-tab persistence + immediate sorting)
+                        // Recompute composite key and apply it (per-tab persistence + sorted transition)
+                        // The sort key is persisted immediately; the model reset is dispatched after the
+                        // content fades out, so the loader is visible during the rebuild and cover
+                        // placeholder icons do not flash while the content is still on screen.
                         function applySort(dir) {
-                            libraryRoot.isSorting = true;
                             var direction = (typeof dir === "string" && dir) ? dir : sortDirValue;
                             var composed = sortFieldCombo.currentValue + "_" + direction;
                             ConfigManager.setSortForTab(effSortTab, composed);
-                            if (libraryRoot.selectedGroup || libraryRoot.currentTab === "tracks" || libraryRoot.currentTab === "titles") {
-                                LibraryManager.sortTracks(composed);
-                            } else if (libraryRoot.currentTab === "albums") {
-                                LibraryManager.sortAlbums(composed);
-                            } else if (libraryRoot.currentTab === "artists") {
-                                LibraryManager.sortArtists(composed);
-                            } else if (libraryRoot.currentTab === "folders") {
-                                LibraryManager.sortFolders(composed);
-                            }
-                            Qt.callLater(function() { libraryRoot.isSorting = false; });
+                            libraryRoot._sortPendingKey = composed;
+                            libraryRoot.isSorting = true;
+                            sortFadeInTimer.stop();
+                            sortDispatchTimer.interval = Theme.motionDurationMedium;
+                            sortDispatchTimer.restart();
                         }
 
                         // M3ComboBox assigns currentValue imperatively inside its onClicked,
@@ -2491,7 +2521,7 @@ Item {
             z: 2
             anchors.fill: parent
             visible: libraryRoot.selectedGroup != null && LibraryManager.trackCount > 0
-            opacity: libraryRoot.selectedGroup != null && !LibraryManager.isScanning ? 1.0 : 0.0
+            opacity: libraryRoot.selectedGroup != null && !LibraryManager.isScanning && !libraryRoot.isSorting ? 1.0 : 0.0
             enabled: libraryRoot.selectedGroup != null
             transform: [
                 Translate {
@@ -2532,7 +2562,7 @@ Item {
             z: 1
             anchors.fill: parent
             visible: libraryRoot.selectedGroup == null && LibraryManager.trackCount > 0
-            opacity: libraryRoot.selectedGroup == null && !LibraryManager.isScanning ? 1.0 : 0.0
+            opacity: libraryRoot.selectedGroup == null && !LibraryManager.isScanning && !libraryRoot.isSorting ? 1.0 : 0.0
             enabled: libraryRoot.selectedGroup == null
             transform: [
                 Translate {
