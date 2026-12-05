@@ -2024,6 +2024,75 @@ Item {
                         }
                     }
 
+                    // Product Discussion & Feedback
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: feedbackRow.implicitHeight
+
+                        RowLayout {
+                            id: feedbackRow
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Text {
+                                text: qsTr("Product Discussion & Feedback")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            SvgIcon {
+                                width: 14
+                                height: 14
+                                source: "qrc:/assets/icons/qq.svg"
+                                color: feedbackMouse.containsMouse ? Theme.primary : Theme.textMuted
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                            }
+
+                            Text {
+                                text: "1138431986"
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: feedbackMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                            }
+
+                            Text {
+                                id: feedbackCopiedHint
+                                text: qsTr("Copied")
+                                font.pixelSize: 10
+                                color: Theme.primary
+                                opacity: feedbackCopiedTimer.running ? 1.0 : 0.0
+                                visible: opacity > 0
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 180 }
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: feedbackMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Qt.Application.clipboard.setText("1138431986");
+                                feedbackCopiedTimer.restart();
+                            }
+                        }
+
+                        Timer {
+                            id: feedbackCopiedTimer
+                            interval: 1500
+                        }
+                    }
+
                     // License
                     RowLayout {
                         Layout.fillWidth: true

@@ -67,6 +67,7 @@
         <file>assets/icons/heart_outline.svg</file>
         <file>assets/icons/playlist_add.svg</file>
         <file>assets/icons/plugin.svg</file>
+        <file>assets/icons/qq.svg</file>
         <file>src/qml/Main.qml</file>
         <file>src/qml/NavigationRail.qml</file>
         <file>src/qml/NavCustomDialog.qml</file>
