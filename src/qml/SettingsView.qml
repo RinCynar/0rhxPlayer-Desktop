@@ -2111,30 +2111,29 @@ Item {
                         }
                     }
 
-                    // Dictionary Data (KANJIDIC2 attribution)
+                    // Third-party notices
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
-                            text: I18n.t("dictionaryDataLabel")
+                            text: I18n.t("thirdPartyNoticesLabel")
                             font.pixelSize: 12
                             color: Theme.textMuted
-                            Layout.alignment: Qt.AlignVCenter
                         }
+                        Item { Layout.fillWidth: true }
                         Text {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: I18n.t("dictionaryDataAttribution")
-                            font.pixelSize: 11
-                            color: dictMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                            text: I18n.t("thirdPartyNoticesLabel")
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: noticesMouse.containsMouse ? Theme.primary : Theme.textPrimary
                             Behavior on color {
                                 ColorAnimation { duration: 120 }
                             }
                             MouseArea {
-                                id: dictMouse
+                                id: noticesMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Qt.openUrlExternally("https://www.edrdg.org/edrdg/licence.html")
+                                onClicked: thirdPartyDialogRoot.open()
                             }
                         }
                     }
@@ -2198,6 +2197,255 @@ Item {
         function show(msg) {
             toastText.text = msg || qsTr("Settings saved");
             toastTimer.restart();
+        }
+    }
+
+    // Third-party Notices Dialog
+    Item {
+        id: thirdPartyDialogRoot
+        anchors.fill: parent
+        z: 16000
+        visible: opacity > 0.0
+        opacity: 0.0
+
+        function open() {
+            thirdPartyDialogRoot.opacity = 1.0;
+        }
+
+        function close() {
+            thirdPartyDialogRoot.opacity = 0.0;
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        }
+
+        // Backdrop
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.scrim
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: thirdPartyDialogRoot.close()
+            }
+        }
+
+        // Modal Card
+        Rectangle {
+            id: thirdPartyCard
+            width: Math.min(520, parent.width - 48)
+            height: Math.min(560, parent.height - 48)
+            anchors.centerIn: parent
+            radius: 16
+            color: Theme.surfaceContainerHigh
+            border.width: 1
+            border.color: Theme.outlineVariant
+            clip: true
+
+            MouseArea {
+                anchors.fill: parent
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 16
+
+                // Header Row
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    SvgIcon {
+                        width: 20
+                        height: 20
+                        source: "qrc:/assets/icons/info.svg"
+                        color: Theme.primary
+                    }
+
+                    Text {
+                        text: I18n.t("thirdPartyDialogTitle")
+                        font.pixelSize: 18
+                        font.bold: true
+                        color: Theme.textPrimary
+                        Layout.fillWidth: true
+                    }
+
+                    // Close Button
+                    Rectangle {
+                        width: 32
+                        height: 32
+                        radius: 16
+                        color: closeMouse.containsMouse ? Theme.surfaceContainerHighest : "transparent"
+
+                        SvgIcon {
+                            anchors.centerIn: parent
+                            width: 14
+                            height: 14
+                            source: "qrc:/assets/icons/win_close.svg"
+                            color: Theme.textMuted
+                        }
+
+                        MouseArea {
+                            id: closeMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: thirdPartyDialogRoot.close()
+                        }
+                    }
+                }
+
+                // Divider
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.outlineVariant
+                }
+
+                // Scrollable Content
+                Flickable {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    contentWidth: width
+                    contentHeight: noticesCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    ColumnLayout {
+                        id: noticesCol
+                        width: parent.width
+                        spacing: 16
+
+                        // Un4seen BASS
+                        ColumnLayout {
+                            spacing: 4
+                            Text {
+                                text: I18n.t("thirdPartyBassName")
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: Theme.textPrimary
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyBassDetail")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                        }
+
+                        // KANJIDIC2 dictionary
+                        ColumnLayout {
+                            spacing: 4
+                            Text {
+                                text: I18n.t("thirdPartyKanjidicName")
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: Theme.textPrimary
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyKanjidicDetail")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyKanjidicLicenceLink")
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: licenceMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                                Layout.fillWidth: true
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                                MouseArea {
+                                    id: licenceMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Qt.openUrlExternally("https://www.edrdg.org/edrdg/licence.html")
+                                }
+                            }
+                        }
+
+                        // Google Noto fonts
+                        ColumnLayout {
+                            spacing: 4
+                            Text {
+                                text: I18n.t("thirdPartyNotoName")
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: Theme.textPrimary
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyNotoDetail")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                        }
+
+                        // Font Awesome Free icons
+                        ColumnLayout {
+                            spacing: 4
+                            Text {
+                                text: I18n.t("thirdPartyFontAwesomeName")
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: Theme.textPrimary
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyFontAwesomeDetail")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+                }
+
+                // Footer
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        height: 36
+                        radius: 18
+                        color: Theme.primary
+                        implicitWidth: 80
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: I18n.t("thirdPartyClose")
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: Theme.colorOnPrimary
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: thirdPartyDialogRoot.close()
+                        }
+                    }
+                }
+            }
         }
     }
 }

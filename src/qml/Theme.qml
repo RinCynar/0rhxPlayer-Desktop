@@ -370,6 +370,8 @@ QtObject {
     readonly property alias onErrorContainer: theme.colorOnErrorContainer
     property color shadow: "#000000"
 
+    property color scrim: "#99000000"
+
     property color surface: "#0E1514"
     property color colorOnSurface: "#DEE4E3"
     property color surfaceVariant: "#3F4948"
