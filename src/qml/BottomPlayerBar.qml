@@ -1,10 +1,12 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import rhx.audio 1.0
 import rhx.library 1.0
 import rhx.ui 1.0
 import rhx.theme 1.0
+import rhx.i18n 1.0
 
 Rectangle {
     id: playerBar
@@ -13,8 +15,10 @@ Rectangle {
 
     property bool isNowPlayingOpen: false
     property bool showTrans: true
+    property bool showRomaji: false
     signal toggleNowPlayingRequested()
     signal toggleShowTransRequested()
+    signal toggleShowRomajiRequested()
     signal queueRequested()
     signal addToPlaylistRequested(string trackPath)
 
@@ -277,6 +281,48 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: playerBar.toggleShowTransRequested()
+                }
+            }
+
+            // 0.5. Romaji Toggle (Only visible when NowPlaying is expanded AND lyrics contain kana)
+            Rectangle {
+                id: romajiToggle
+                visible: playerBar.isNowPlayingOpen && AudioEngine.lyrics.hasKana
+                Layout.preferredWidth: 52
+                Layout.preferredHeight: 32
+                Layout.alignment: Qt.AlignVCenter
+                radius: 16
+                color: playerBar.showRomaji
+                       ? Theme.primaryContainer
+                       : (romajiMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent")
+                scale: romajiMouse.pressed ? 0.95 : 1.0
+
+                Behavior on scale {
+                    NumberAnimation { duration: 100 }
+                }
+                Behavior on color {
+                    ColorAnimation { duration: 120 }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: I18n.t("romajiLabel")
+                    font.pixelSize: 13
+                    font.bold: true
+                    color: playerBar.showRomaji ? Theme.colorOnPrimaryContainer : (romajiMouse.containsMouse ? Theme.textPrimary : Theme.textMuted)
+                }
+
+                ToolTip {
+                    visible: romajiMouse.containsMouse
+                    text: I18n.t("showRomaji")
+                }
+
+                MouseArea {
+                    id: romajiMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: playerBar.toggleShowRomajiRequested()
                 }
             }
 

@@ -1,0 +1,56 @@
+#pragma once
+
+#include <QString>
+#include <QHash>
+
+// RomajiConverter: pure-offline kana-to-romaji (Hepburn) and kanji-reading
+// lookup for lyric transliteration.
+//
+// Long-vowel policy: macron (ō, ū, ē, ī, ā). A long vowel is produced when a
+// base vowel is followed by a matching vowel that forms a standard Hepburn
+// long-vowel pair (お+う/お, え+い/え, い+い, う+う, あ+あ) or by the long
+// vowel mark (ー). This policy is applied consistently across the whole module.
+//
+// Kanji readings come from a bundled KANJIDIC2-derived dictionary asset
+// (assets/dictionary/kanji_readings.txt). Lookup strategy for a kanji run:
+//   1. compound / word-level lookup first (the bundled dictionary is
+//      character-level per KANJIDIC2, so multi-character runs fall through);
+//   2. per-character fallback: for compounds (>=2 kanji) the first on-reading
+//      of each character is used; for a single kanji the first kun-reading
+//      (okurigana stripped to its base segment) is used, falling back to the
+//      on-reading when no kun-reading exists.
+class RomajiConverter
+{
+public:
+    // Character classification
+    static bool isKana(QChar ch);
+    static bool isKanji(QChar ch);
+
+    // Kana detection helpers
+    static bool containsKana(const QString &text);
+    static bool lineContainsKana(const QString &line);
+
+    // Kana-only transliteration (Hepburn, macron long-vowel policy)
+    static QString kanaToRomaji(const QString &kana);
+
+    // Mixed-text conversion: kana runs are transliterated, kanji runs use the
+    // bundled dictionary, other characters pass through unchanged.
+    static QString toRomaji(const QString &text);
+
+    // Kanji reading lookup
+    static QString kanjiToRomaji(QChar kanji);
+    static QString kanjiRunToRomaji(const QString &kanjiRun);
+
+private:
+    static void ensureDictionaryLoaded();
+    static QString baseRomaji(QChar ch);
+    static QString lookupKanjiReading(QChar kanji, bool compoundContext);
+    static QString hexKey(ushort codepoint);
+    static QChar lastVowel(const QString &s);
+    static QChar firstChar(const QString &s);
+    static QChar macronOf(QChar vowel);
+    static QString longVowelPair(QChar v1, QChar v2);
+    static bool isConsonant(QChar c);
+
+    static QHash<QChar, QString> kanaTable();
+};

@@ -716,8 +716,12 @@ ApplicationWindow {
                 Layout.preferredHeight: 80
                 isNowPlayingOpen: window.isNowPlayingOpen
                 showTrans: window.showTrans
+                showRomaji: ConfigManager.showRomaji
                 onToggleShowTransRequested: {
                     window.showTrans = !window.showTrans;
+                }
+                onToggleShowRomajiRequested: {
+                    ConfigManager.showRomaji = !ConfigManager.showRomaji;
                 }
                 onToggleNowPlayingRequested: {
                     window.isNowPlayingOpen = !window.isNowPlayingOpen;

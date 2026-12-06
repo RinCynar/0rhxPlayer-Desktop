@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file>assets/dictionary/kanji_readings.txt</file>
         <file>assets/icons/app_icon.svg</file>
         <file>assets/icons/icon.svg</file>
         <file>assets/icons/play.svg</file>

@@ -255,6 +255,7 @@ void ConfigManager::loadSettings()
         m_lyricsFontSize = 30;
     }
     m_showTrans = settings.value("Lyrics/ShowTrans", true).toBool();
+    m_showRomaji = settings.value("Lyrics/ShowRomaji", false).toBool();
     m_autoCollapseRail = settings.value("Interface/AutoCollapseRail", true).toBool();
     m_railCollapsed = settings.value("Interface/RailCollapsed", false).toBool();
 
@@ -515,6 +516,16 @@ void ConfigManager::setShowTrans(bool show)
         QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
         settings.setValue("Lyrics/ShowTrans", m_showTrans);
         emit showTransChanged(m_showTrans);
+    }
+}
+
+void ConfigManager::setShowRomaji(bool show)
+{
+    if (m_showRomaji != show) {
+        m_showRomaji = show;
+        QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
+        settings.setValue("Lyrics/ShowRomaji", m_showRomaji);
+        emit showRomajiChanged(m_showRomaji);
     }
 }
 

@@ -731,7 +731,7 @@ Item {
                         }
                         readonly property string alignSetting: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.lyricsAlign) ? ConfigManager.lyricsAlign : "right"
                         readonly property real maxContentWidth: Math.max(10, lineDelegate.width - 44)
-                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, (transLyricText.visible ? transLyricText.implicitWidth : 0))
+                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, Math.max((transLyricText.visible ? transLyricText.implicitWidth : 0), (romajiLyricText.visible ? romajiLyricText.implicitWidth : 0)))
                         readonly property real boundedWidth: Math.min(maxContentWidth, Math.max(1, naturalTextWidth))
 
                         Column {
@@ -745,6 +745,22 @@ Item {
                             anchors.rightMargin: 36
                             anchors.horizontalCenter: lineDelegate.alignSetting === "center" ? parent.horizontalCenter : undefined
                             spacing: 4
+
+                            // Romaji line (when showRomaji is enabled and this line has kana)
+                            Text {
+                                id: romajiLyricText
+                                objectName: "romajiLyricText"
+                                width: textWrapper.width
+                                visible: ConfigManager.showRomaji && Boolean(model.romaji && model.romaji.length > 0)
+                                text: (typeof model.romaji !== "undefined" && model.romaji !== null) ? ("" + model.romaji) : ""
+                                font.pixelSize: Math.max(10, Math.round(root.effectiveLyricsFontSize * 0.5))
+                                font.bold: false
+                                color: Theme.textMuted
+                                opacity: lineDelegate.isActive ? 0.7 : 0.4
+                                transformOrigin: lineDelegate.alignSetting === "left" ? Item.Left : (lineDelegate.alignSetting === "center" ? Item.Center : Item.Right)
+                                wrapMode: Text.WordWrap
+                                horizontalAlignment: lineDelegate.alignSetting === "left" ? Text.AlignLeft : (lineDelegate.alignSetting === "center" ? Text.AlignHCenter : Text.AlignRight)
+                            }
 
                             // Main lyric text line (Single text flow: word-by-word highlight or whole-line highlight)
                             Text {

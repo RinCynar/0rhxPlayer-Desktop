@@ -11,6 +11,7 @@ class LyricModel : public QAbstractListModel
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool hasLyrics READ hasLyrics NOTIFY hasLyricsChanged)
     Q_PROPERTY(bool hasTranslation READ hasTranslation NOTIFY hasTranslationChanged)
+    Q_PROPERTY(bool hasKana READ hasKana NOTIFY hasKanaChanged)
     Q_PROPERTY(qint64 currentPositionMs READ currentPositionMs NOTIFY currentPositionMsChanged)
 
 public:
@@ -18,6 +19,7 @@ public:
         TimeMsRole = Qt::UserRole + 1,
         TextRole,
         TransRole,
+        RomajiRole,
         IsActiveRole,
         HasWordsRole,
         WordsRole
@@ -34,6 +36,7 @@ public:
     int count() const { return m_lines.size(); }
     bool hasLyrics() const { return !m_lines.isEmpty(); }
     bool hasTranslation() const { return m_hasTranslation; }
+    bool hasKana() const { return m_hasKana; }
     qint64 currentPositionMs() const { return m_currentPositionMs; }
 
     Q_INVOKABLE void loadLyrics(const QString &audioPath);
@@ -49,6 +52,7 @@ signals:
     void countChanged();
     void hasLyricsChanged();
     void hasTranslationChanged();
+    void hasKanaChanged();
     void currentPositionMsChanged(qint64 positionMs);
 
 private:
@@ -62,7 +66,9 @@ private:
     static bool isLikelyRomaji(const QString &str);
 
     QVector<LyricItem> m_lines;
+    QVector<QString> m_romaji;
     int m_activeIndex = -1;
     bool m_hasTranslation = false;
+    bool m_hasKana = false;
     qint64 m_currentPositionMs = 0;
 };

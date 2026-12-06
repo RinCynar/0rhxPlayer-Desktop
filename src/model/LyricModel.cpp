@@ -1,5 +1,7 @@
 #include "LyricModel.h"
 
+#include "romaji/RomajiConverter.h"
+
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
@@ -40,6 +42,8 @@ QVariant LyricModel::data(const QModelIndex &index, int role) const
         return item.text;
     case TransRole:
         return item.trans;
+    case RomajiRole:
+        return m_romaji.value(index.row());
     case IsActiveRole:
         return (index.row() == m_activeIndex);
     case HasWordsRole:
@@ -57,6 +61,7 @@ QHash<int, QByteArray> LyricModel::roleNames() const
     roles[TimeMsRole] = "timeMs";
     roles[TextRole] = "text";
     roles[TransRole] = "trans";
+    roles[RomajiRole] = "romaji";
     roles[IsActiveRole] = "isActive";
     roles[HasWordsRole] = "hasWords";
     roles[WordsRole] = "words";
@@ -103,6 +108,7 @@ void LyricModel::clear()
 
     beginResetModel();
     m_lines.clear();
+    m_romaji.clear();
     m_activeIndex = -1;
     m_currentPositionMs = 0;
     endResetModel();
@@ -112,6 +118,10 @@ void LyricModel::clear()
     if (m_hasTranslation) {
         m_hasTranslation = false;
         emit hasTranslationChanged();
+    }
+    if (m_hasKana) {
+        m_hasKana = false;
+        emit hasKanaChanged();
     }
     emit activeIndexChanged(m_activeIndex);
     emit currentPositionMsChanged(0);
@@ -663,15 +673,28 @@ void LyricModel::parseLrcContent(const QString &content)
     }
 
     bool hasTrans = false;
+    bool hasKana = false;
+    QVector<QString> romaji;
+    romaji.reserve(result.size());
     for (const auto &it : result) {
         if (!it.trans.isEmpty()) {
             hasTrans = true;
-            break;
+        }
+        if (!hasKana && RomajiConverter::containsKana(it.text)) {
+            hasKana = true;
+        }
+        // Per-line romaji: transliterate only lines that contain kana.
+        // Lines without kana yield an empty romaji (no romaji rendered).
+        if (RomajiConverter::lineContainsKana(it.text)) {
+            romaji.append(RomajiConverter::toRomaji(it.text));
+        } else {
+            romaji.append(QString());
         }
     }
 
     beginResetModel();
     m_lines = result;
+    m_romaji = romaji;
     m_activeIndex = -1;
     endResetModel();
 
@@ -680,6 +703,10 @@ void LyricModel::parseLrcContent(const QString &content)
     if (m_hasTranslation != hasTrans) {
         m_hasTranslation = hasTrans;
         emit hasTranslationChanged();
+    }
+    if (m_hasKana != hasKana) {
+        m_hasKana = hasKana;
+        emit hasKanaChanged();
     }
     emit activeIndexChanged(m_activeIndex);
 }

@@ -1,0 +1,672 @@
+#include "RomajiConverter.h"
+
+#include <QFile>
+#include <QTextStream>
+
+namespace {
+
+struct KanjiReadings {
+    QString on;  // comma-separated katakana on-readings
+    QString kun; // comma-separated hiragana kun-readings (okurigana preserved)
+};
+
+// File-static dictionary, populated once from the bundled asset.
+QHash<QString, KanjiReadings> &dictionary()
+{
+    static QHash<QString, KanjiReadings> dict;
+    return dict;
+}
+
+bool g_dictLoaded = false;
+
+// Kana base-romaji table. Excludes special characters that are handled
+// separately in the conversion loop:
+//   small tsu:  っ(3063) ッ(30C3) halfwidth(FF6F)
+//   long vowel: ー(30FC) halfwidth(FF70)
+//   n:           ん(3093) ン(30F3) halfwidth(FF9D)  (base "n", apostrophe rule)
+//
+// NOTE: the Unicode hiragana/katakana blocks interleave voiced/unvoiced pairs
+// (e.g. か=304B, が=304C, き=304D, ぎ=304E), so codepoints are not sequential.
+struct KanaEntry {
+    ushort code;
+    const char *romaji;
+};
+
+const KanaEntry kKanaEntries[] = {
+    // ===== Hiragana (U+3040 block) =====
+    // Vowels: small + large interleaved
+    {0x3041, "a"},  // ぁ
+    {0x3042, "a"},  // あ
+    {0x3043, "i"},  // ぃ
+    {0x3044, "i"},  // い
+    {0x3045, "u"},  // ぅ
+    {0x3046, "u"},  // う
+    {0x3047, "e"},  // ぇ
+    {0x3048, "e"},  // え
+    {0x3049, "o"},  // ぉ
+    {0x304A, "o"},  // お
+    // Ka row
+    {0x304B, "ka"}, // か
+    {0x304C, "ga"}, // が
+    {0x304D, "ki"}, // き
+    {0x304E, "gi"}, // ぎ
+    {0x304F, "ku"}, // く
+    {0x3050, "gu"}, // ぐ
+    {0x3051, "ke"}, // け
+    {0x3052, "ge"}, // げ
+    {0x3053, "ko"}, // こ
+    {0x3054, "go"}, // ご
+    // Sa row
+    {0x3055, "sa"}, // さ
+    {0x3056, "za"}, // ざ
+    {0x3057, "shi"}, // し
+    {0x3058, "ji"}, // じ
+    {0x3059, "su"}, // す
+    {0x305A, "zu"}, // ず
+    {0x305B, "se"}, // せ
+    {0x305C, "ze"}, // ぜ
+    {0x305D, "so"}, // そ
+    {0x305E, "zo"}, // ぞ
+    // Ta row (3063 = っ, handled specially)
+    {0x305F, "ta"}, // た
+    {0x3060, "da"}, // だ
+    {0x3061, "chi"}, // ち
+    {0x3062, "ji"}, // ぢ
+    {0x3064, "tsu"}, // つ
+    {0x3065, "zu"}, // づ
+    {0x3066, "te"}, // て
+    {0x3067, "de"}, // で
+    {0x3068, "to"}, // と
+    {0x3069, "do"}, // ど
+    // Na row
+    {0x306A, "na"}, // な
+    {0x306B, "ni"}, // に
+    {0x306C, "nu"}, // ぬ
+    {0x306D, "ne"}, // ね
+    {0x306E, "no"}, // の
+    // Ha row (unvoiced, voiced, semi-voiced interleaved)
+    {0x306F, "ha"}, // は
+    {0x3070, "ba"}, // ば
+    {0x3071, "pa"}, // ぱ
+    {0x3072, "hi"}, // ひ
+    {0x3073, "bi"}, // び
+    {0x3074, "pi"}, // ぴ
+    {0x3075, "fu"}, // ふ
+    {0x3076, "bu"}, // ぶ
+    {0x3077, "pu"}, // ぷ
+    {0x3078, "he"}, // へ
+    {0x3079, "be"}, // べ
+    {0x307A, "pe"}, // ぺ
+    {0x307B, "ho"}, // ほ
+    {0x307C, "bo"}, // ぼ
+    {0x307D, "po"}, // ぽ
+    // Ma row
+    {0x307E, "ma"}, // ま
+    {0x307F, "mi"}, // み
+    {0x3080, "mu"}, // む
+    {0x3081, "me"}, // め
+    {0x3082, "mo"}, // も
+    // Ya row (small + large interleaved)
+    {0x3083, "ya"}, // ゃ
+    {0x3084, "ya"}, // や
+    {0x3085, "yu"}, // ゅ
+    {0x3086, "yu"}, // ゆ
+    {0x3087, "yo"}, // ょ
+    {0x3088, "yo"}, // よ
+    // Ra row
+    {0x3089, "ra"}, // ら
+    {0x308A, "ri"}, // り
+    {0x308B, "ru"}, // る
+    {0x308C, "re"}, // れ
+    {0x308D, "ro"}, // ろ
+    // Wa row
+    {0x308E, "wa"}, // ゎ
+    {0x308F, "wa"}, // わ
+    {0x3090, "wi"}, // ゐ
+    {0x3091, "we"}, // ゑ
+    {0x3092, "wo"}, // を
+    // 3093 = ん (handled specially); 3094+ extended
+    {0x3094, "vu"}, // ゔ
+    {0x3095, "ka"}, // ゕ
+    {0x3096, "ga"}, // ゖ
+
+    // ===== Katakana (U+30A0 block) =====
+    // Vowels: small + large interleaved
+    {0x30A1, "a"},  // ァ
+    {0x30A2, "a"},  // ア
+    {0x30A3, "i"},  // ィ
+    {0x30A4, "i"},  // イ
+    {0x30A5, "u"},  // ゥ
+    {0x30A6, "u"},  // ウ
+    {0x30A7, "e"},  // ェ
+    {0x30A8, "e"},  // エ
+    {0x30A9, "o"},  // ォ
+    {0x30AA, "o"},  // オ
+    // Ka row
+    {0x30AB, "ka"}, // カ
+    {0x30AC, "ga"}, // ガ
+    {0x30AD, "ki"}, // キ
+    {0x30AE, "gi"}, // ギ
+    {0x30AF, "ku"}, // ク
+    {0x30B0, "gu"}, // グ
+    {0x30B1, "ke"}, // ケ
+    {0x30B2, "ge"}, // ゲ
+    {0x30B3, "ko"}, // コ
+    {0x30B4, "go"}, // ゴ
+    // Sa row
+    {0x30B5, "sa"}, // サ
+    {0x30B6, "za"}, // ザ
+    {0x30B7, "shi"}, // シ
+    {0x30B8, "ji"}, // ジ
+    {0x30B9, "su"}, // ス
+    {0x30BA, "zu"}, // ズ
+    {0x30BB, "se"}, // セ
+    {0x30BC, "ze"}, // ゼ
+    {0x30BD, "so"}, // ソ
+    {0x30BE, "zo"}, // ゾ
+    // Ta row (30C3 = ッ, handled specially)
+    {0x30BF, "ta"}, // タ
+    {0x30C0, "da"}, // ダ
+    {0x30C1, "chi"}, // チ
+    {0x30C2, "ji"}, // ヂ
+    {0x30C4, "tsu"}, // ツ
+    {0x30C5, "zu"}, // ヅ
+    {0x30C6, "te"}, // テ
+    {0x30C7, "de"}, // デ
+    {0x30C8, "to"}, // ト
+    {0x30C9, "do"}, // ド
+    // Na row
+    {0x30CA, "na"}, // ナ
+    {0x30CB, "ni"}, // ニ
+    {0x30CC, "nu"}, // ヌ
+    {0x30CD, "ne"}, // ネ
+    {0x30CE, "no"}, // ノ
+    // Ha row
+    {0x30CF, "ha"}, // ハ
+    {0x30D0, "ba"}, // バ
+    {0x30D1, "pa"}, // パ
+    {0x30D2, "hi"}, // ヒ
+    {0x30D3, "bi"}, // ビ
+    {0x30D4, "pi"}, // ピ
+    {0x30D5, "fu"}, // フ
+    {0x30D6, "bu"}, // ブ
+    {0x30D7, "pu"}, // プ
+    {0x30D8, "he"}, // ヘ
+    {0x30D9, "be"}, // ベ
+    {0x30DA, "pe"}, // ペ
+    {0x30DB, "ho"}, // ホ
+    {0x30DC, "bo"}, // ボ
+    {0x30DD, "po"}, // ポ
+    // Ma row
+    {0x30DE, "ma"}, // マ
+    {0x30DF, "mi"}, // ミ
+    {0x30E0, "mu"}, // ム
+    {0x30E1, "me"}, // メ
+    {0x30E2, "mo"}, // モ
+    // Ya row
+    {0x30E3, "ya"}, // ャ
+    {0x30E4, "ya"}, // ヤ
+    {0x30E5, "yu"}, // ュ
+    {0x30E6, "yu"}, // ユ
+    {0x30E7, "yo"}, // ョ
+    {0x30E8, "yo"}, // ヨ
+    // Ra row
+    {0x30E9, "ra"}, // ラ
+    {0x30EA, "ri"}, // リ
+    {0x30EB, "ru"}, // ル
+    {0x30EC, "re"}, // レ
+    {0x30ED, "ro"}, // ロ
+    // Wa row
+    {0x30EE, "wa"}, // ヮ
+    {0x30EF, "wa"}, // ワ
+    {0x30F0, "wi"}, // ヰ
+    {0x30F1, "we"}, // ヱ
+    {0x30F2, "wo"}, // ヲ
+    // 30F3 = ン (handled specially); 30F4+ extended
+    {0x30F4, "vu"}, // ヷ
+    {0x30F5, "ka"}, // ヵ
+    {0x30F6, "ke"}, // ヶ
+    {0x30F7, "va"}, // ヺ
+    {0x30F8, "vi"}, // ヸ
+    {0x30F9, "ve"}, // ヹ
+    {0x30FA, "vo"}, // ヿ
+
+    // ===== Halfwidth katakana (U+FF65 block) =====
+    // Small forms
+    {0xFF66, "wo"}, // halfwidth WO
+    {0xFF67, "a"},  // halfwidth small A
+    {0xFF68, "i"},  // halfwidth small I
+    {0xFF69, "u"},  // halfwidth small U
+    {0xFF6A, "e"},  // halfwidth small E
+    {0xFF6B, "o"},  // halfwidth small O
+    {0xFF6C, "ya"}, // halfwidth small YA
+    {0xFF6D, "yu"}, // halfwidth small YU
+    {0xFF6E, "yo"}, // halfwidth small YO
+    // 0xFF6F = halfwidth small tsu (special); 0xFF70 = prolonged mark (special)
+    // Letters
+    {0xFF71, "a"},   // A
+    {0xFF72, "i"},   // I
+    {0xFF73, "u"},   // U
+    {0xFF74, "e"},   // E
+    {0xFF75, "o"},   // O
+    {0xFF76, "ka"},  // KA
+    {0xFF77, "ki"},  // KI
+    {0xFF78, "ku"},  // KU
+    {0xFF79, "ke"},  // KE
+    {0xFF7A, "ko"},  // KO
+    {0xFF7B, "sa"},  // SA
+    {0xFF7C, "shi"}, // SI
+    {0xFF7D, "su"},  // SU
+    {0xFF7E, "se"},  // SE
+    {0xFF7F, "so"},  // SO
+    {0xFF80, "ta"},  // TA
+    {0xFF81, "chi"}, // TI
+    {0xFF82, "tsu"}, // TU
+    {0xFF83, "te"},  // TE
+    {0xFF84, "to"},  // TO
+    {0xFF85, "na"},  // NA
+    {0xFF86, "ni"},  // NI
+    {0xFF87, "nu"},  // NU
+    {0xFF88, "ne"},  // NE
+    {0xFF89, "no"},  // NO
+    {0xFF8A, "ha"},  // HA
+    {0xFF8B, "hi"},  // HI
+    {0xFF8C, "fu"},  // HU
+    {0xFF8D, "he"},  // HE
+    {0xFF8E, "ho"},  // HO
+    {0xFF8F, "ma"},  // MA
+    {0xFF90, "mi"},  // MI
+    {0xFF91, "mu"},  // MU
+    {0xFF92, "me"},  // ME
+    {0xFF93, "mo"},  // MO
+    {0xFF94, "ya"},  // YA
+    {0xFF95, "yu"},  // YU
+    {0xFF96, "yo"},  // YO
+    {0xFF97, "ra"},  // RA
+    {0xFF98, "ri"},  // RI
+    {0xFF99, "ru"},  // RU
+    {0xFF9A, "re"},  // RE
+    {0xFF9B, "ro"},  // RO
+    {0xFF9C, "wa"},  // WA
+    {0xFF9D, "n"},   // N (special apostrophe rule)
+};
+
+bool isSmallGlide(QChar ch)
+{
+    ushort u = ch.unicode();
+    return u == 0x3083 || u == 0x3085 || u == 0x3087  // ゃ, ゅ, ょ
+        || u == 0x30E3 || u == 0x30E5 || u == 0x30E7  // ャ, ュ, ョ
+        || u == 0xFF6C || u == 0xFF6D || u == 0xFF6E; // halfwidth small YA/YU/YO
+}
+
+QHash<QChar, QString> &kanaTableRef()
+{
+    static QHash<QChar, QString> table;
+    if (table.isEmpty()) {
+        for (const KanaEntry &e : kKanaEntries) {
+            table.insert(QChar(e.code), QString::fromLatin1(e.romaji));
+        }
+    }
+    return table;
+}
+
+} // namespace
+
+bool RomajiConverter::isKana(QChar ch)
+{
+    ushort u = ch.unicode();
+    return (u >= 0x3040 && u <= 0x309F)   // hiragana
+        || (u >= 0x30A0 && u <= 0x30FF)   // katakana
+        || (u >= 0xFF65 && u <= 0xFF9F);  // halfwidth katakana
+}
+
+bool RomajiConverter::isKanji(QChar ch)
+{
+    ushort u = ch.unicode();
+    return (u >= 0x4E00 && u <= 0x9FFF)    // CJK Unified Ideographs
+        || (u >= 0x3400 && u <= 0x4DBF)   // CJK Unified Ideographs Ext A
+        || (u >= 0xF900 && u <= 0xFAFF);  // CJK Compatibility Ideographs
+}
+
+bool RomajiConverter::containsKana(const QString &text)
+{
+    for (const QChar &ch : text) {
+        if (isKana(ch))
+            return true;
+    }
+    return false;
+}
+
+bool RomajiConverter::lineContainsKana(const QString &line)
+{
+    return containsKana(line);
+}
+
+QChar RomajiConverter::lastVowel(const QString &s)
+{
+    for (int i = s.size() - 1; i >= 0; --i) {
+        QChar c = s.at(i);
+        if (c == QLatin1Char('a') || c == QLatin1Char('i')
+            || c == QLatin1Char('u') || c == QLatin1Char('e')
+            || c == QLatin1Char('o'))
+            return c;
+    }
+    return QChar();
+}
+
+QChar RomajiConverter::firstChar(const QString &s)
+{
+    if (s.isEmpty())
+        return QChar();
+    return s.at(0);
+}
+
+QChar RomajiConverter::macronOf(QChar vowel)
+{
+    switch (vowel.unicode()) {
+    case 'a': return QChar(0x0101); // ā
+    case 'i': return QChar(0x012B); // ī
+    case 'u': return QChar(0x016B); // ū
+    case 'e': return QChar(0x0113); // ē
+    case 'o': return QChar(0x014D); // ō
+    }
+    return QChar();
+}
+
+QString RomajiConverter::longVowelPair(QChar v1, QChar v2)
+{
+    if (v1.isNull() || v2.isNull())
+        return QString();
+    // Standard Hepburn long-vowel pairs -> macron
+    if (v1 == QLatin1Char('o') && (v2 == QLatin1Char('u') || v2 == QLatin1Char('o')))
+        return QString(macronOf(QLatin1Char('o')));
+    if (v1 == QLatin1Char('e') && (v2 == QLatin1Char('i') || v2 == QLatin1Char('e')))
+        return QString(macronOf(QLatin1Char('e')));
+    if (v1 == QLatin1Char('i') && v2 == QLatin1Char('i'))
+        return QString(macronOf(QLatin1Char('i')));
+    if (v1 == QLatin1Char('u') && v2 == QLatin1Char('u'))
+        return QString(macronOf(QLatin1Char('u')));
+    if (v1 == QLatin1Char('a') && v2 == QLatin1Char('a'))
+        return QString(macronOf(QLatin1Char('a')));
+    return QString();
+}
+
+bool RomajiConverter::isConsonant(QChar c)
+{
+    if (c.isNull())
+        return false;
+    return !(c == QLatin1Char('a') || c == QLatin1Char('i')
+             || c == QLatin1Char('u') || c == QLatin1Char('e')
+             || c == QLatin1Char('o'));
+}
+
+QString RomajiConverter::baseRomaji(QChar ch)
+{
+    return kanaTableRef().value(ch);
+}
+
+QHash<QChar, QString> RomajiConverter::kanaTable()
+{
+    return kanaTableRef();
+}
+
+QString RomajiConverter::kanaToRomaji(const QString &kana)
+{
+    QString result;
+    int len = kana.size();
+    int i = 0;
+    while (i < len) {
+        QChar ch = kana.at(i);
+        ushort u = ch.unicode();
+
+        // Small tsu (っ / ッ / halfwidth): double the following consonant.
+        if (u == 0x3063 || u == 0x30C3 || u == 0xFF6F) {
+            if (i + 1 < len) {
+                QString nextBase = baseRomaji(kana.at(i + 1));
+                if (!nextBase.isEmpty()) {
+                    QChar first = firstChar(nextBase);
+                    if (isConsonant(first)) {
+                        result += first; // gemination: repeat the consonant
+                        i += 1;           // skip the small tsu, process next normally
+                        continue;
+                    } else {
+                        // vowel- or ん-initial: glottal stop marker
+                        result += QLatin1Char('-');
+                        i += 1;
+                        continue;
+                    }
+                }
+            }
+            i += 1;
+            continue;
+        }
+
+        // Long vowel mark (ー / halfwidth): extend the preceding vowel.
+        if (u == 0x30FC || u == 0xFF70) {
+            QChar v = lastVowel(result);
+            if (!v.isNull()) {
+                result = result.left(result.size() - 1) + macronOf(v);
+            }
+            i += 1;
+            continue;
+        }
+
+        // ん / ン / halfwidth N: "n'" before a vowel, "n" otherwise.
+        if (u == 0x3093 || u == 0x30F3 || u == 0xFF9D) {
+            if (i + 1 < len) {
+                QString nextBase = baseRomaji(kana.at(i + 1));
+                QChar nextFirst = firstChar(nextBase);
+                result += isConsonant(nextFirst) ? QLatin1String("n")
+                                                  : QLatin1String("n'");
+            } else {
+                result += QLatin1Char('n');
+            }
+            i += 1;
+            continue;
+        }
+
+        QString base = baseRomaji(ch);
+        if (base.isEmpty()) {
+            // Unmapped kana (e.g. halfwidth voiced marks): pass through.
+            result += ch;
+            i += 1;
+            continue;
+        }
+
+        // Small ya/yu/yo glide combination: キョ -> "kyo", シャ -> "sha", etc.
+        // For k/g rows the full small romaji is appended; for other consonant
+        // rows only the vowel is appended.
+        QString emitRomaji = base;
+        int skipNext = 1;
+        if (i + 1 < len && isSmallGlide(kana.at(i + 1))) {
+            QString smallRomaji = baseRomaji(kana.at(i + 1));
+            QChar lastV = lastVowel(base);
+            if (!smallRomaji.isEmpty() && !lastV.isNull() && base.size() > 1) {
+                QString consonantPart = base.left(base.size() - 1);
+                QChar smallVowel = lastVowel(smallRomaji);
+                QString toAppend;
+                if (consonantPart == QLatin1String("k")
+                    || consonantPart == QLatin1String("g")) {
+                    toAppend = smallRomaji; // "ya", "yu", "yo"
+                } else {
+                    toAppend = QString(smallVowel); // "a", "u", "o"
+                }
+                emitRomaji = consonantPart + toAppend;
+                skipNext = 2;
+            }
+        }
+
+        // Diphthong -> long vowel: if the emitted romaji ends in a vowel and
+        // the next kana begins a matching long-vowel pair, emit the macron and
+        // skip that kana.
+        if (i + skipNext < len) {
+            QChar next = kana.at(i + skipNext);
+            ushort nu = next.unicode();
+            if (nu != 0x3063 && nu != 0x30C3 && nu != 0xFF6F
+                && nu != 0x30FC && nu != 0xFF70
+                && !isSmallGlide(next)) {
+                QString nextBase = baseRomaji(next);
+                if (!nextBase.isEmpty()) {
+                    QChar v1 = lastVowel(emitRomaji);
+                    QChar v2 = firstChar(nextBase);
+                    QString macron = longVowelPair(v1, v2);
+                    if (!macron.isEmpty()) {
+                        result += emitRomaji.left(emitRomaji.size() - 1) + macron;
+                        i += skipNext + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+
+        result += emitRomaji;
+        i += skipNext;
+    }
+    return result;
+}
+
+void RomajiConverter::ensureDictionaryLoaded()
+{
+    if (g_dictLoaded)
+        return;
+    g_dictLoaded = true;
+
+    QFile file(QStringLiteral(":/assets/dictionary/kanji_readings.txt"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+
+    QTextStream in(&file);
+    // Qt 6 QTextStream defaults to UTF-8.
+    while (!in.atEnd()) {
+        QString line = in.readLine();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        int tab1 = line.indexOf(QLatin1Char('\t'));
+        int tab2 = line.indexOf(QLatin1Char('\t'), tab1 + 1);
+        if (tab1 < 0 || tab2 < 0)
+            continue;
+        KanjiReadings r;
+        r.on = line.mid(tab1 + 1, tab2 - tab1 - 1).trimmed();
+        r.kun = line.mid(tab2 + 1).trimmed();
+        if (r.on.isEmpty() && r.kun.isEmpty())
+            continue;
+        QString key = line.left(tab1).trimmed().toUpper();
+        if (!key.isEmpty())
+            dictionary().insert(key, r);
+    }
+}
+
+QString RomajiConverter::hexKey(ushort codepoint)
+{
+    return QString::number(codepoint, 16).toUpper();
+}
+
+QString RomajiConverter::lookupKanjiReading(QChar kanji, bool compoundContext)
+{
+    ensureDictionaryLoaded();
+
+    QString key = hexKey(kanji.unicode());
+    auto it = dictionary().constFind(key);
+    if (it == dictionary().cend())
+        return QString();
+    const KanjiReadings &r = it.value();
+
+    if (compoundContext) {
+        // Compounds (>=2 kanji): use the first on-reading of each character.
+        if (!r.on.isEmpty()) {
+            int comma = r.on.indexOf(QLatin1Char(','));
+            return (comma >= 0 ? r.on.left(comma) : r.on).trimmed();
+        }
+    } else {
+        // Single kanji: prefer the first kun-reading (strip okurigana to the
+        // base segment before the first '.'), fall back to the on-reading.
+        if (!r.kun.isEmpty()) {
+            int comma = r.kun.indexOf(QLatin1Char(','));
+            QString kun = (comma >= 0 ? r.kun.left(comma) : r.kun).trimmed();
+            int dot = kun.indexOf(QLatin1Char('.'));
+            if (dot > 0)
+                kun = kun.left(dot); // strip okurigana
+            if (!kun.isEmpty())
+                return kun;
+        }
+        if (!r.on.isEmpty()) {
+            int comma = r.on.indexOf(QLatin1Char(','));
+            return (comma >= 0 ? r.on.left(comma) : r.on).trimmed();
+        }
+    }
+    return QString();
+}
+
+QString RomajiConverter::kanjiToRomaji(QChar kanji)
+{
+    QString reading = lookupKanjiReading(kanji, false);
+    if (reading.isEmpty())
+        return QString();
+    return kanaToRomaji(reading);
+}
+
+QString RomajiConverter::kanjiRunToRomaji(const QString &kanjiRun)
+{
+    ensureDictionaryLoaded();
+
+    // 1. Compound / word-level lookup first. The bundled dictionary is
+    //    character-level (KANJIDIC2-derived), so a multi-character run is not
+    //    present as a compound key and this returns empty; the architecture
+    //    supports adding compound entries later.
+    if (kanjiRun.size() >= 2) {
+        // A genuine compound table could be keyed by the whole run. The
+        // character-level dictionary does not contain compound entries, so we
+        // fall through to the per-character strategy below.
+    }
+
+    // 2. Per-character fallback: compounds use on-readings, single kanji use
+    //    kun-readings (with okurigana stripped), then on-readings as fallback.
+    const bool compoundContext = kanjiRun.size() >= 2;
+    QString result;
+    for (const QChar &ch : kanjiRun) {
+        QString reading = lookupKanjiReading(ch, compoundContext);
+        if (reading.isEmpty()) {
+            result += ch; // no reading found: keep the character as-is
+        } else {
+            result += kanaToRomaji(reading);
+        }
+    }
+    return result;
+}
+
+QString RomajiConverter::toRomaji(const QString &text)
+{
+    QString result;
+    QString kanaRun;
+    QString kanjiRun;
+
+    auto flushKana = [&]() {
+        if (!kanaRun.isEmpty()) {
+            result += kanaToRomaji(kanaRun);
+            kanaRun.clear();
+        }
+    };
+    auto flushKanji = [&]() {
+        if (!kanjiRun.isEmpty()) {
+            result += kanjiRunToRomaji(kanjiRun);
+            kanjiRun.clear();
+        }
+    };
+
+    for (const QChar &ch : text) {
+        if (isKana(ch)) {
+            flushKanji();
+            kanaRun += ch;
+        } else if (isKanji(ch)) {
+            flushKana();
+            kanjiRun += ch;
+        } else {
+            flushKana();
+            flushKanji();
+            result += ch;
+        }
+    }
+    flushKana();
+    flushKanji();
+    return result;
+}

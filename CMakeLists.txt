@@ -46,6 +46,8 @@ set(PROJECT_SOURCES
     src/plugin/PluginTaskModel.cpp
     src/plugin/PluginScriptSandboxFacade.h
     src/plugin/PluginScriptSandboxFacade.cpp
+    src/romaji/RomajiConverter.h
+    src/romaji/RomajiConverter.cpp
     resources.qrc
 )
 
@@ -183,3 +185,24 @@ if(WINDEPLOYQT_EXECUTABLE AND NOT DEFINED ENV{CI})
         COMMENT "Running windeployqt to deploy runtime dependencies..."
     )
 endif()
+
+# Romaji converter test harness (P57-T2)
+add_executable(test_romaji
+    tests/romaji/test_romaji.cpp
+    src/romaji/RomajiConverter.h
+    src/romaji/RomajiConverter.cpp
+    resources.qrc
+)
+
+set_target_properties(test_romaji PROPERTIES
+    AUTOMOC OFF
+    AUTOUIC OFF
+)
+
+target_include_directories(test_romaji PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(test_romaji PRIVATE
+    Qt6::Core
+)

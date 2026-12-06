@@ -6,6 +6,7 @@ import rhx.theme 1.0
 import rhx.library 1.0
 import rhx.audio 1.0
 import rhx.ui 1.0
+import rhx.i18n 1.0
 
 Item {
     id: settingsRoot
@@ -2107,6 +2108,34 @@ Item {
                             font.pixelSize: 12
                             font.bold: true
                             color: Theme.textPrimary
+                        }
+                    }
+
+                    // Dictionary Data (KANJIDIC2 attribution)
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: I18n.t("dictionaryDataLabel")
+                            font.pixelSize: 12
+                            color: Theme.textMuted
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: I18n.t("dictionaryDataAttribution")
+                            font.pixelSize: 11
+                            color: dictMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                            Behavior on color {
+                                ColorAnimation { duration: 120 }
+                            }
+                            MouseArea {
+                                id: dictMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Qt.openUrlExternally("https://www.edrdg.org/edrdg/licence.html")
+                            }
                         }
                     }
                 }
