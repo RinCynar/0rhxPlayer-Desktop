@@ -7,6 +7,7 @@ import rhx.library 1.0
 import rhx.audio 1.0
 import rhx.ui 1.0
 import rhx.i18n 1.0
+import "components"
 
 Item {
     id: settingsRoot
@@ -2120,21 +2121,10 @@ Item {
                             color: Theme.textMuted
                         }
                         Item { Layout.fillWidth: true }
-                        Text {
+                        M3Button {
                             text: I18n.t("thirdPartyNoticesLabel")
-                            font.pixelSize: 12
-                            font.bold: true
-                            color: noticesMouse.containsMouse ? Theme.primary : Theme.textPrimary
-                            Behavior on color {
-                                ColorAnimation { duration: 120 }
-                            }
-                            MouseArea {
-                                id: noticesMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: thirdPartyDialogRoot.open()
-                            }
+                            variant: "outlined"
+                            onClicked: thirdPartyDialogRoot.open()
                         }
                     }
                 }

@@ -731,7 +731,7 @@ Item {
                         }
                         readonly property string alignSetting: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.lyricsAlign) ? ConfigManager.lyricsAlign : "right"
                         readonly property real maxContentWidth: Math.max(10, lineDelegate.width - 44)
-                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, Math.max((transLyricText.visible ? transLyricText.implicitWidth : 0), (romajiLyricText.visible ? romajiLyricText.implicitWidth : 0)))
+                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, Math.max((transLyricText.visible ? transLyricText.implicitWidth : 0), (romajiFlow.visible ? romajiFlow.implicitWidth : 0)))
                         readonly property real boundedWidth: Math.min(maxContentWidth, Math.max(1, naturalTextWidth))
 
                         Column {
@@ -746,20 +746,31 @@ Item {
                             anchors.horizontalCenter: lineDelegate.alignSetting === "center" ? parent.horizontalCenter : undefined
                             spacing: 4
 
-                            // Romaji line (when showRomaji is enabled and this line has kana)
-                            Text {
-                                id: romajiLyricText
-                                objectName: "romajiLyricText"
+                            // Romaji line: word-separated romaji above the Japanese line
+                            Flow {
+                                id: romajiFlow
+                                objectName: "romajiFlow"
                                 width: textWrapper.width
                                 visible: ConfigManager.showRomaji && Boolean(model.romaji && model.romaji.length > 0)
-                                text: (typeof model.romaji !== "undefined" && model.romaji !== null) ? ("" + model.romaji) : ""
-                                font.pixelSize: Math.max(10, Math.round(root.effectiveLyricsFontSize * 0.5))
-                                font.bold: false
-                                color: Theme.textMuted
-                                opacity: lineDelegate.isActive ? 0.7 : 0.4
-                                transformOrigin: lineDelegate.alignSetting === "left" ? Item.Left : (lineDelegate.alignSetting === "center" ? Item.Center : Item.Right)
-                                wrapMode: Text.WordWrap
-                                horizontalAlignment: lineDelegate.alignSetting === "left" ? Text.AlignLeft : (lineDelegate.alignSetting === "center" ? Text.AlignHCenter : Text.AlignRight)
+                                wrapMode: Flow.Wrap
+                                spacing: 6
+                                leftToRight: true
+                                transform: Translate {
+                                    x: lineDelegate.alignSetting === "left" ? 0
+                                        : Math.max(0, (lineDelegate.alignSetting === "center" ? (textWrapper.width - romajiFlow.implicitWidth) / 2
+                                        : (textWrapper.width - romajiFlow.implicitWidth)))
+                                }
+
+                                Repeater {
+                                    model: (typeof model.romaji !== "undefined" && model.romaji !== null && model.romaji.length > 0) ? ("" + model.romaji).split(/\s+/).filter(function(w) { return w.length > 0; }) : []
+                                    Text {
+                                        text: modelData
+                                        font.pixelSize: Math.max(12, Math.round(root.effectiveLyricsFontSize * 0.58))
+                                        font.bold: false
+                                        color: lineDelegate.isActive ? Theme.textSecondary : Theme.textMuted
+                                        opacity: lineDelegate.isActive ? 0.9 : (lineMouse.containsMouse ? 0.7 : 0.5)
+                                    }
+                                }
                             }
 
                             // Main lyric text line (Single text flow: word-by-word highlight or whole-line highlight)

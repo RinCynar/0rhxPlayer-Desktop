@@ -288,17 +288,17 @@ Rectangle {
             Rectangle {
                 id: romajiToggle
                 visible: playerBar.isNowPlayingOpen && AudioEngine.lyrics.hasKana
-                Layout.preferredWidth: 52
+                Layout.preferredWidth: 32
                 Layout.preferredHeight: 32
                 Layout.alignment: Qt.AlignVCenter
                 radius: 16
                 color: playerBar.showRomaji
                        ? Theme.primaryContainer
                        : (romajiMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent")
-                scale: romajiMouse.pressed ? 0.95 : 1.0
+                scale: romajiMouse.pressed ? 0.90 : (romajiMouse.containsMouse ? 1.08 : 1.0)
 
                 Behavior on scale {
-                    NumberAnimation { duration: 100 }
+                    NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
                 }
                 Behavior on color {
                     ColorAnimation { duration: 120 }
@@ -310,11 +310,6 @@ Rectangle {
                     font.pixelSize: 13
                     font.bold: true
                     color: playerBar.showRomaji ? Theme.colorOnPrimaryContainer : (romajiMouse.containsMouse ? Theme.textPrimary : Theme.textMuted)
-                }
-
-                ToolTip {
-                    visible: romajiMouse.containsMouse
-                    text: I18n.t("showRomaji")
                 }
 
                 MouseArea {

@@ -310,6 +310,129 @@ QHash<QChar, QString> &kanaTableRef()
     return table;
 }
 
+// Standalone Japanese particles. When a particle appears as a word boundary
+// (touching a non-kana character on at least one side) it is treated as its
+// own word and separated from the surrounding content by a space.
+//
+// Single-character particles: の が を に で と も は へ や ね よ わ
+// Multi-character particles:   から まで より って
+
+bool isParticleChar(QChar ch)
+{
+    static const ushort kParticles[] = {
+        0x306E, // の
+        0x304C, // が
+        0x3092, // を
+        0x306B, // に
+        0x3067, // で
+        0x3068, // と
+        0x3082, // も
+        0x306F, // は
+        0x3078, // へ
+        0x3084, // や
+        0x306D, // ね
+        0x3088, // よ
+        0x308F, // わ
+    };
+    ushort u = ch.unicode();
+    for (ushort c : kParticles) {
+        if (u == c)
+            return true;
+    }
+    return false;
+}
+
+// Match the longest particle at position i in text. Returns the matched
+// particle string, or an empty string if no particle is found.
+QString matchParticleAt(const QString &text, int i)
+{
+    static const struct { ushort c1; ushort c2; } kTwoChar[] = {
+        {0x304B, 0x3089}, // から
+        {0x307E, 0x3067}, // まで
+        {0x3088, 0x308A}, // より
+        {0x3063, 0x3066}, // って
+    };
+    if (i + 1 < text.size()) {
+        for (const auto &p : kTwoChar) {
+            if (text.at(i).unicode() == p.c1
+                && text.at(i + 1).unicode() == p.c2)
+                return text.mid(i, 2);
+        }
+    }
+    if (isParticleChar(text.at(i)))
+        return QString(text.at(i));
+    return QString();
+}
+
+// A particle is standalone (a word boundary) when it is not at the start or
+// end of the text, is not adjacent to another particle character, and touches
+// a non-kana character (kanji, space, punctuation, letter, etc.) on at least
+// one side. This prevents splitting particles that are inside a kana word
+// (e.g. に in こんにちは, は in おはよう) while still splitting particles that
+// separate two content words.
+bool isStandaloneParticle(const QString &text, int i, int len)
+{
+    if (i <= 0)
+        return false;
+    if (i + len >= text.size())
+        return false;
+    QChar before = text.at(i - 1);
+    QChar after = text.at(i + len);
+    if (isParticleChar(before) || isParticleChar(after))
+        return false;
+    bool beforeStrong = !RomajiConverter::isKana(before);
+    bool afterStrong = !RomajiConverter::isKana(after);
+    return beforeStrong || afterStrong;
+}
+
+// Romaji for a standalone particle. は is "wa" as a particle; all other
+// particles use their standard Hepburn kana reading.
+QString particleRomaji(const QString &particle)
+{
+    if (particle.size() == 1 && particle.at(0).unicode() == 0x306F)
+        return QStringLiteral("wa"); // は
+    return RomajiConverter::kanaToRomaji(particle);
+}
+
+// Convert a run of kana/kanji (with pass-through characters) to romaji
+// without particle splitting. Used for content-word segments.
+QString convertRun(const QString &text)
+{
+    QString result;
+    QString kanaRun;
+    QString kanjiRun;
+
+    auto flushKana = [&]() {
+        if (!kanaRun.isEmpty()) {
+            result += RomajiConverter::kanaToRomaji(kanaRun);
+            kanaRun.clear();
+        }
+    };
+    auto flushKanji = [&]() {
+        if (!kanjiRun.isEmpty()) {
+            result += RomajiConverter::kanjiRunToRomaji(kanjiRun);
+            kanjiRun.clear();
+        }
+    };
+
+    for (const QChar &ch : text) {
+        if (RomajiConverter::isKana(ch)) {
+            flushKanji();
+            kanaRun += ch;
+        } else if (RomajiConverter::isKanji(ch)) {
+            flushKana();
+            kanjiRun += ch;
+        } else {
+            flushKana();
+            flushKanji();
+            result += ch;
+        }
+    }
+    flushKana();
+    flushKanji();
+    return result;
+}
+
 } // namespace
 
 bool RomajiConverter::isKana(QChar ch)
@@ -637,36 +760,68 @@ QString RomajiConverter::kanjiRunToRomaji(const QString &kanjiRun)
 QString RomajiConverter::toRomaji(const QString &text)
 {
     QString result;
-    QString kanaRun;
-    QString kanjiRun;
+    QString content;
+    bool needSpace = false;
 
-    auto flushKana = [&]() {
-        if (!kanaRun.isEmpty()) {
-            result += kanaToRomaji(kanaRun);
-            kanaRun.clear();
+    auto flushContent = [&]() {
+        if (!content.isEmpty()) {
+            if (needSpace && !result.isEmpty()
+                && !result.endsWith(QLatin1Char(' '))
+                && !result.endsWith(QLatin1Char('\t')))
+                result += QLatin1Char(' ');
+            result += convertRun(content);
+            content.clear();
+            needSpace = false;
         }
     };
-    auto flushKanji = [&]() {
-        if (!kanjiRun.isEmpty()) {
-            result += kanjiRunToRomaji(kanjiRun);
-            kanjiRun.clear();
-        }
+
+    auto emitBoundaryChar = [&](QChar ch) {
+        flushContent();
+        if (needSpace && !result.isEmpty()
+            && !result.endsWith(QLatin1Char(' '))
+            && !result.endsWith(QLatin1Char('\t')))
+            result += QLatin1Char(' ');
+        result += ch;
+        needSpace = true;
     };
 
-    for (const QChar &ch : text) {
-        if (isKana(ch)) {
-            flushKanji();
-            kanaRun += ch;
-        } else if (isKanji(ch)) {
-            flushKana();
-            kanjiRun += ch;
-        } else {
-            flushKana();
-            flushKanji();
+    int len = text.size();
+    int i = 0;
+    while (i < len) {
+        QString particle = matchParticleAt(text, i);
+        if (!particle.isEmpty()) {
+            int pLen = particle.size();
+            if (isStandaloneParticle(text, i, pLen)) {
+                flushContent();
+                if (!result.isEmpty()
+                    && !result.endsWith(QLatin1Char(' '))
+                    && !result.endsWith(QLatin1Char('\t')))
+                    result += QLatin1Char(' ');
+                result += particleRomaji(particle);
+                needSpace = true;
+                i += pLen;
+                continue;
+            }
+            // Particle is part of a word: treat as content.
+            content += particle;
+            i += pLen;
+            continue;
+        }
+
+        QChar ch = text.at(i);
+        if (isKana(ch) || isKanji(ch) || ch.isLetter() || ch.isNumber()) {
+            content += ch;
+            i += 1;
+        } else if (ch == QLatin1Char(' ') || ch == QLatin1Char('\t')) {
+            flushContent();
             result += ch;
+            needSpace = false;
+            i += 1;
+        } else {
+            emitBoundaryChar(ch);
+            i += 1;
         }
     }
-    flushKana();
-    flushKanji();
+    flushContent();
     return result;
 }
