@@ -752,9 +752,7 @@ Item {
                                 objectName: "romajiFlow"
                                 width: textWrapper.width
                                 visible: ConfigManager.showRomaji && Boolean(model.romaji && model.romaji.length > 0)
-                                wrapMode: Flow.Wrap
                                 spacing: 6
-                                leftToRight: true
                                 transform: Translate {
                                     x: lineDelegate.alignSetting === "left" ? 0
                                         : Math.max(0, (lineDelegate.alignSetting === "center" ? (textWrapper.width - romajiFlow.implicitWidth) / 2
