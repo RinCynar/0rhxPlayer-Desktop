@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QHash>
+#include <QVector>
 
 // RomajiConverter: pure-offline kana-to-romaji (Hepburn) and kanji-reading
 // lookup for lyric transliteration.
@@ -19,6 +20,17 @@
 //      of each character is used; for a single kanji the first kun-reading
 //      (okurigana stripped to its base segment) is used, falling back to the
 //      on-reading when no kun-reading exists.
+//
+// Input sanitization: bracketed tag segments (e.g. "[ artist]:") with an
+// optional trailing halfwidth or fullwidth colon are stripped from the
+// conversion input and never reach the romaji output.
+//
+// Output policy: every kana/kanji character either converts or is omitted.
+// No raw source character is ever emitted: kanji without a dictionary
+// reading and unmapped kana codepoints are omitted deterministically.
+// The iteration mark 々 (U+3005) converts to the preceding kanji's reading
+// with the first consonant voiced (rendaku); it is omitted when there is no
+// preceding kanji or no reading is found.
 class RomajiConverter
 {
 public:
@@ -35,7 +47,26 @@ public:
 
     // Mixed-text conversion: kana runs are transliterated, kanji runs use the
     // bundled dictionary, other characters pass through unchanged.
+    // Bracketed tag segments (including a following colon) are stripped from
+    // the input before conversion.
     static QString toRomaji(const QString &text);
+
+    // One aligned source/romaji segment pair for per-word layout.
+    struct RomajiSegment {
+        QString source;  // original source text of the segment (Japanese)
+        QString romaji;  // romaji for the segment (empty when nothing converts)
+    };
+
+    // Splits text into word segments (whitespace-separated words, standalone
+    // particles, and bracketed tag segments) and returns each segment with
+    // its romaji. The source spans follow the original text order so each
+    // romaji segment can be positioned above its source segment.
+    static QVector<RomajiSegment> toRomajiSegments(const QString &text);
+
+    // Removes bracketed tag segments ("[...]", including an optional
+    // following halfwidth or fullwidth colon) and collapses the surrounding
+    // whitespace left behind.
+    static QString stripTagSegments(const QString &text);
 
     // Kanji reading lookup
     static QString kanjiToRomaji(QChar kanji);

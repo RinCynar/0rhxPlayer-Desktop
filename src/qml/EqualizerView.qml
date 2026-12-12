@@ -24,23 +24,6 @@ Item {
         { label: "16 kHz", freq: 16000.0 }
     ]
 
-    readonly property var presetNames: [
-        "Flat", "Rock", "Pop", "Classical", "Bass Boost", "Vocal", "Electronic", "Jazz"
-    ]
-
-    function getPresetDisplayName(name) {
-        if (name === "Flat") return qsTr("Flat");
-        if (name === "Rock") return qsTr("Rock");
-        if (name === "Pop") return qsTr("Pop");
-        if (name === "Classical") return qsTr("Classical");
-        if (name === "Bass Boost") return qsTr("Bass Boost");
-        if (name === "Vocal") return qsTr("Vocal");
-        if (name === "Electronic") return qsTr("Electronic");
-        if (name === "Jazz") return qsTr("Jazz");
-        if (name === "Custom") return qsTr("Custom");
-        return name;
-    }
-
     function formatDb(val) {
         if (Math.abs(val) < 0.05) return "0.0 dB";
         return (val > 0 ? "+" : "") + Number(val).toFixed(1) + " dB";
@@ -488,92 +471,7 @@ Item {
             }
 
             // ----------------------------------------------------------------
-            // 1. Sound Presets Card
-            // ----------------------------------------------------------------
-            Rectangle {
-                Layout.fillWidth: true
-                radius: 20
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
-                implicitHeight: presetCol.implicitHeight + 36
-
-                ColumnLayout {
-                    id: presetCol
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 12
-
-                    Text {
-                        text: qsTr("Sound Presets")
-                        font.pixelSize: 11
-                        font.bold: true
-                        color: Theme.textMuted
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 10
-
-                        Repeater {
-                            model: root.presetNames
-
-                            delegate: Rectangle {
-                                id: presetChip
-                                readonly property bool isActive: (AudioEngine.eqPreset === modelData)
-                                height: 32
-                                radius: 16
-                                color: isActive ? Theme.primary : (chipMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainer)
-                                border.width: 1
-                                border.color: isActive ? Theme.primary : Theme.borderSubtle
-                                implicitWidth: chipText.implicitWidth + 24
-
-                                Behavior on color { ColorAnimation { duration: 150 } }
-
-                                Text {
-                                    id: chipText
-                                    anchors.centerIn: parent
-                                    text: root.getPresetDisplayName(modelData)
-                                    font.pixelSize: 12
-                                    font.bold: presetChip.isActive
-                                    color: presetChip.isActive ? Theme.onPrimary : Theme.textPrimary
-                                }
-
-                                MouseArea {
-                                    id: chipMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        AudioEngine.applyEqPreset(modelData);
-                                    }
-                                }
-                            }
-                        }
-
-                        // Custom Preset Indicator Chip
-                        Rectangle {
-                            visible: AudioEngine.eqPreset === "Custom"
-                            height: 32
-                            radius: 16
-                            color: Theme.primary
-                            implicitWidth: customChipText.implicitWidth + 24
-
-                            Text {
-                                id: customChipText
-                                anchors.centerIn: parent
-                                text: qsTr("Custom")
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: Theme.onPrimary
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ----------------------------------------------------------------
-            // 2. Preamp & 10-Band Sliders Card (Disabled & dimmed if bypass)
+            // 1. Preamp & 10-Band Sliders Card (Disabled & dimmed if bypass)
             // ----------------------------------------------------------------
             Rectangle {
                 Layout.fillWidth: true

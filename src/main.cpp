@@ -554,6 +554,10 @@ int main(int argc, char *argv[])
         mainWindow->setProperty("currentTab", "queue");
     }
 
+    if (mainWindow && app.arguments().contains("--tab-eq")) {
+        mainWindow->setProperty("currentTab", "eq");
+    }
+
     if (mainWindow && (app.arguments().contains("--tab-plugins") || app.arguments().contains("--tab-plugin"))) {
         mainWindow->setProperty("currentTab", "home");
     }

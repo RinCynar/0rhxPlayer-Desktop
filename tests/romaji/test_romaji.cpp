@@ -333,6 +333,197 @@ int main(int argc, char *argv[])
         }
     }
 
+    // Check 9 (P63-T1): Commander sample a - metadata tag segments must not
+    // leak into the romaji, and the katakana タ must convert (never raw).
+    // Input: "[ kafu]： ima made chiタ shiba tte kitakuseni"
+    {
+        QString input = QString::fromUtf8(
+            "[ kafu]\xEF\xBC\x9A ima made chi\xE3\x82\xBF shiba tte kitakuseni");
+        QString actual = RomajiConverter::toRomaji(input);
+        out << "[Check 9] Tag strip + katakana: input=" << input
+            << " actual=" << actual << Qt::endl;
+        bool ok = !actual.contains(QStringLiteral("[ kafu]"))
+            && !actual.contains(QChar(0xFF1A))
+            && !actual.contains(QChar(0x30BF));
+        // タ must appear as "ta": the segment "chiタ" converts to "chita".
+        ok = ok && hasToken(actual, QStringLiteral("chita"));
+        if (ok) {
+            out << "[Check 9] PASS" << Qt::endl;
+        } else {
+            out << "[Check 9] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 10 (P63-T1): Commander sample b - "[花譜]: 今まで散々 縛ってきたたくせに"
+    // must not leak the bracketed tag or its colon into the romaji.
+    {
+        QString input = QString::fromUtf8(
+            "[\xE8\x8A\xB1\xE8\xAD\x9C]: \xE4\xBB\x8A\xE3\x81\xBE\xE3\x81\xA7"
+            "\xE6\x95\xA3\xE3\x80\x85 \xE7\xB8\x9B\xE3\x81\xA3\xE3\x81\xA6"
+            "\xE3\x81\x8D\xE3\x81\x9F\xE3\x81\x8F\xE3\x81\x9B\xE3\x81\xAB");
+        QString actual = RomajiConverter::toRomaji(input);
+        out << "[Check 10] Tag strip: input=" << input
+            << " actual=" << actual << Qt::endl;
+        bool ok = !actual.contains(QStringLiteral("[\xE8\x8A\xB1\xE8\xAD\x9C]"))
+            && !actual.contains(QLatin1Char(':'))
+            && !actual.contains(QChar(0x82B1))
+            && !actual.contains(QChar(0x8AD));
+        if (ok) {
+            out << "[Check 10] PASS" << Qt::endl;
+        } else {
+            out << "[Check 10] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 11 (P63-T1): the iteration mark 々 converts to the preceding
+    // kanji's reading with a voiced first consonant (rendaku), never raw.
+    // 人々 -> hitobito, 方々 -> katagata, 国々 -> kuniguni.
+    {
+        struct IterCase { QString input; QString expected; };
+        const IterCase cases[] = {
+            {QString(QChar(0x4EBA)) + QString(QChar(0x3005)),
+             QStringLiteral("hitobito")},                                   // 人々
+            {QString(QChar(0x65B9)) + QString(QChar(0x3005)),
+             QStringLiteral("katagata")},                                   // 方々
+            {QString(QChar(0x56FD)) + QString(QChar(0x3005)),
+             QStringLiteral("kuniguni")},                                   // 国々
+        };
+        for (const auto &c : cases) {
+            QString actual = RomajiConverter::toRomaji(c.input);
+            out << "[Check 11] Iteration mark: input=" << c.input
+                << " expected=" << c.expected
+                << " actual=" << actual << Qt::endl;
+            if (actual != c.expected) {
+                out << "[Check 11] FAIL" << Qt::endl;
+                allPass = false;
+            } else {
+                out << "[Check 11] PASS" << Qt::endl;
+            }
+        }
+        // A lone 々 with no preceding kanji is omitted, never raw.
+        QString lone = RomajiConverter::toRomaji(QString(QChar(0x3005)));
+        out << "[Check 11] Lone iteration mark: actual='" << lone << "'" << Qt::endl;
+        if (!lone.isEmpty()) {
+            out << "[Check 11] FAIL: lone mark emitted" << Qt::endl;
+            allPass = false;
+        } else {
+            out << "[Check 11] PASS" << Qt::endl;
+        }
+    }
+
+    // Check 12 (P63-T1): undictionaryed and unmapped content is omitted
+    // deterministically; no raw source character is ever emitted.
+    {
+        // U+303F is a kana-range codepoint with no table entry; the halfwidth
+        // voiced sound mark U+FF9E is kana but unmapped. Both must be omitted.
+        QString kana = QString(QChar(0xFF9E)); // ゛ halfwidth voiced mark
+        QString actual = RomajiConverter::kanaToRomaji(kana);
+        out << "[Check 12] Unmapped kana omitted: actual='" << actual << "'" << Qt::endl;
+        if (!actual.isEmpty()) {
+            out << "[Check 12] FAIL: unmapped kana emitted raw" << Qt::endl;
+            allPass = false;
+        } else {
+            out << "[Check 12] PASS" << Qt::endl;
+        }
+
+        // A kanji outside the dictionary (U+9FFF is in range; use an unassigned
+        // CJK codepoint U+9FFD if absent, else any codepoint without a reading)
+        // must be omitted. Verify with a codepoint the dictionary lacks.
+        QChar kanji(0x9FFD);
+        QString reading = RomajiConverter::kanjiToRomaji(kanji);
+        QString runResult = RomajiConverter::kanjiRunToRomaji(QString(kanji));
+        out << "[Check 12] Undictionaryed kanji: kanjiToRomaji='" << reading
+            << "' kanjiRunToRomaji='" << runResult << "'" << Qt::endl;
+        if (!reading.isEmpty() || !runResult.isEmpty()) {
+            out << "[Check 12] FAIL: undictionaryed kanji emitted" << Qt::endl;
+            allPass = false;
+        } else {
+            out << "[Check 12] PASS" << Qt::endl;
+        }
+    }
+
+    // Check 13 (P63-T1): per-word segment alignment. Each source segment maps
+    // to its own romaji segment, in source order, so the romaji can be placed
+    // above the matching Japanese word.
+    {
+        // "午前零時の通知が誰かを嘲笑う" splits into 7 aligned segments.
+        QString input = QString::fromUtf8(
+            "\xE5\x8D\x88\xE5\x89\x8D\xE9\x9B\xB6\xE6\x99\x82"
+            "\xE3\x81\xAE\xE9\x80\x9A\xE7\x9F\xA5\xE3\x81\x8C"
+            "\xE8\xAA\xB0\xE3\x81\x8B\xE3\x82\x92"
+            "\xE5\x98\xB2\xE7\xAC\x91\xE3\x81\x86");
+        QVector<RomajiConverter::RomajiSegment> segs =
+            RomajiConverter::toRomajiSegments(input);
+        QStringList sources, romajis;
+        for (const auto &s : segs) {
+            sources << s.source;
+            romajis << s.romaji;
+        }
+        out << "[Check 13] Segments sources=" << sources.join(QLatin1Char('|'))
+            << " romaji=" << romajis.join(QLatin1Char('|')) << Qt::endl;
+        // Concatenating the segment sources must reproduce the input (this
+        // sample has no inter-word whitespace).
+        QString rejoined;
+        for (const auto &s : segs)
+            rejoined += s.source;
+        bool ok = rejoined == input;
+        // Each romaji segment must be non-empty.
+        for (const auto &s : segs)
+            ok = ok && !s.romaji.isEmpty();
+        // Particle segments present: の->no, が->ga, を->wo.
+        ok = ok && romajis.contains(QStringLiteral("no"))
+            && romajis.contains(QStringLiteral("ga"))
+            && romajis.contains(QStringLiteral("wo"));
+        if (ok) {
+            out << "[Check 13] PASS" << Qt::endl;
+        } else {
+            out << "[Check 13] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 14 (P63-T1): segment alignment for the Commander samples. Tag
+    // segments are kept as source segments (the Japanese line renders
+    // unchanged) but carry empty romaji.
+    {
+        QString input = QString::fromUtf8(
+            "[\xE8\x8A\xB1\xE8\xAD\x9C]: \xE4\xBB\x8A\xE3\x81\xBE\xE3\x81\xA7"
+            "\xE6\x95\xA3\xE3\x80\x85 \xE7\xB8\x9B\xE3\x81\xA3\xE3\x81\xA6"
+            "\xE3\x81\x8D\xE3\x81\x9F\xE3\x81\x8F\xE3\x81\x9B\xE3\x81\xAB");
+        QVector<RomajiConverter::RomajiSegment> segs =
+            RomajiConverter::toRomajiSegments(input);
+        // Inter-word whitespace is not emitted as a segment (it becomes cell
+        // spacing in the layout), so compare against the input without spaces.
+        QString rejoined;
+        QString inputNoSpace = input;
+        inputNoSpace.remove(QLatin1Char(' '));
+        for (const auto &s : segs)
+            rejoined += s.source;
+        bool ok = rejoined == inputNoSpace;
+        // The tag segment must have empty romaji.
+        for (const auto &s : segs) {
+            if (s.source.startsWith(QLatin1Char('[')))
+                ok = ok && s.romaji.isEmpty();
+        }
+        // Every non-tag segment must have non-empty romaji.
+        for (const auto &s : segs) {
+            if (!s.source.startsWith(QLatin1Char('[')))
+                ok = ok && !s.romaji.isEmpty();
+        }
+        out << "[Check 14] Segments b: count=" << segs.size()
+            << " rejoined=" << (rejoined == inputNoSpace ? QStringLiteral("ok") : QStringLiteral("MISMATCH")) << Qt::endl;
+        for (const auto &s : segs)
+            out << "    seg source='" << s.source << "' romaji='" << s.romaji << "'" << Qt::endl;
+        if (ok) {
+            out << "[Check 14] PASS" << Qt::endl;
+        } else {
+            out << "[Check 14] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
     out << "=== Result: " << (allPass ? QStringLiteral("ALL PASS") : QStringLiteral("SOME FAIL"))
         << " ===" << Qt::endl;
     return allPass ? 0 : 1;

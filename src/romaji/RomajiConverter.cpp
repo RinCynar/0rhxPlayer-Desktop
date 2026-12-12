@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <QTextStream>
+#include <QRegularExpression>
 
 namespace {
 
@@ -394,6 +395,38 @@ QString particleRomaji(const QString &particle)
     return RomajiConverter::kanaToRomaji(particle);
 }
 
+bool isIterationMarkChar(QChar ch)
+{
+    return ch.unicode() == 0x3005; // 々
+}
+
+// Voice the first consonant of a romaji reading (rendaku for the iteration
+// mark). Returns the romaji unchanged when no voiceable consonant leads.
+QString voicedRepeat(const QString &romaji)
+{
+    if (romaji.isEmpty())
+        return romaji;
+    static const struct { const char *from; const char *to; } kVoicing[] = {
+        { "sh", "j"  }, // し → じ
+        { "ch", "j"  }, // ち → じ
+        { "ts", "z"  }, // つ → ず
+        { "k",  "g"  },
+        { "s",  "z"  },
+        { "t",  "d"  },
+        { "h",  "b"  },
+        { "f",  "b"  },
+        { "p",  "b"  },
+    };
+    // Longest prefixes are checked first so "shi" voices to "ji" rather than
+    // to "zhi".
+    for (const auto &v : kVoicing) {
+        qsizetype n = qstrlen(v.from);
+        if (romaji.startsWith(QLatin1String(v.from), Qt::CaseSensitive))
+            return QLatin1String(v.to) + romaji.mid(n);
+    }
+    return romaji;
+}
+
 // Convert a run of kana/kanji (with pass-through characters) to romaji
 // without particle splitting. Used for content-word segments.
 QString convertRun(const QString &text)
@@ -401,6 +434,7 @@ QString convertRun(const QString &text)
     QString result;
     QString kanaRun;
     QString kanjiRun;
+    QChar lastKanji;
 
     auto flushKana = [&]() {
         if (!kanaRun.isEmpty()) {
@@ -422,6 +456,18 @@ QString convertRun(const QString &text)
         } else if (RomajiConverter::isKanji(ch)) {
             flushKana();
             kanjiRun += ch;
+            lastKanji = ch;
+        } else if (isIterationMarkChar(ch)) {
+            // 々: repeat the preceding kanji's reading with the first
+            // consonant voiced. Omitted when there is no preceding kanji or
+            // the reading is not found (deterministic omission).
+            flushKana();
+            flushKanji();
+            if (!lastKanji.isNull()) {
+                QString reading = RomajiConverter::kanjiToRomaji(lastKanji);
+                if (!reading.isEmpty())
+                    result += voicedRepeat(reading);
+            }
         } else {
             flushKana();
             flushKanji();
@@ -590,8 +636,8 @@ QString RomajiConverter::kanaToRomaji(const QString &kana)
 
         QString base = baseRomaji(ch);
         if (base.isEmpty()) {
-            // Unmapped kana (e.g. halfwidth voiced marks): pass through.
-            result += ch;
+            // Unmapped kana (e.g. halfwidth voiced sound marks): omit
+            // deterministically. Raw source characters are never emitted.
             i += 1;
             continue;
         }
@@ -749,16 +795,104 @@ QString RomajiConverter::kanjiRunToRomaji(const QString &kanjiRun)
     for (const QChar &ch : kanjiRun) {
         QString reading = lookupKanjiReading(ch, compoundContext);
         if (reading.isEmpty()) {
-            result += ch; // no reading found: keep the character as-is
-        } else {
-            result += kanaToRomaji(reading);
+            // No reading found: omit the character deterministically. Raw
+            // source characters are never emitted.
+            continue;
         }
+        result += kanaToRomaji(reading);
     }
     return result;
 }
 
+QString RomajiConverter::stripTagSegments(const QString &text)
+{
+    // A tag segment is "[...]" with any content, optionally followed by a
+    // halfwidth or fullwidth colon. Surrounding whitespace around the
+    // removed segment is collapsed.
+    static const QRegularExpression tagRegex(
+        QStringLiteral("\\[[^\\]\\n]*\\][ \\t]*(?::|\\x{FF1A})?[ \\t]*"));
+    QString result = text;
+    result.remove(tagRegex);
+    // Collapse runs of whitespace left behind by removals, then trim.
+    static const QRegularExpression spaceRegex(QStringLiteral("[ \\t]{2,}"));
+    result.remove(spaceRegex);
+    return result.trimmed();
+}
+
+QVector<RomajiConverter::RomajiSegment> RomajiConverter::toRomajiSegments(const QString &text)
+{
+    QVector<RomajiSegment> segments;
+    const int len = text.size();
+    int i = 0;
+    QString current;
+
+    auto flush = [&]() {
+        if (current.isEmpty())
+            return;
+        RomajiSegment seg;
+        seg.source = current;
+        seg.romaji = toRomaji(current);
+        segments.append(seg);
+        current.clear();
+    };
+
+    while (i < len) {
+        QChar ch = text.at(i);
+
+        // Bracketed tag segment: "[...]" plus an optional trailing colon
+        // (whitespace between the bracket and the colon is allowed, matching
+        // stripTagSegments). Kept as one segment so the source text renders
+        // unchanged; its romaji is empty (the tags are stripped in toRomaji).
+        // Whitespace after the colon is left to the normal word boundary.
+        if (ch == QLatin1Char('[')) {
+            int end = text.indexOf(QLatin1Char(']'), i + 1);
+            if (end != -1) {
+                int j = end + 1;
+                int k = j;
+                while (k < len && (text.at(k) == QLatin1Char(' ') || text.at(k) == QLatin1Char('\t')))
+                    ++k;
+                if (k < len && (text.at(k) == QLatin1Char(':') || text.at(k) == QChar(0xFF1A)))
+                    j = k + 1;
+                RomajiSegment seg;
+                seg.source = text.mid(i, j - i);
+                seg.romaji.clear(); // metadata: no romaji
+                segments.append(seg);
+                i = j;
+                continue;
+            }
+            // No closing bracket: fall through and treat "[" as content.
+        }
+
+        if (ch == QLatin1Char(' ') || ch == QLatin1Char('\t')) {
+            flush();
+            i += 1;
+            continue;
+        }
+
+        QString particle = matchParticleAt(text, i);
+        if (!particle.isEmpty() && isStandaloneParticle(text, i, particle.size())) {
+            flush();
+            RomajiSegment seg;
+            seg.source = particle;
+            seg.romaji = particleRomaji(particle);
+            segments.append(seg);
+            i += particle.size();
+            continue;
+        }
+
+        current += ch;
+        i += 1;
+    }
+    flush();
+    return segments;
+}
+
 QString RomajiConverter::toRomaji(const QString &text)
 {
+    // Strip bracketed tag segments (including a following colon) so metadata
+    // never leaks into the romaji output.
+    const QString source = stripTagSegments(text);
+
     QString result;
     QString content;
     bool needSpace = false;
@@ -785,13 +919,13 @@ QString RomajiConverter::toRomaji(const QString &text)
         needSpace = true;
     };
 
-    int len = text.size();
+    int len = source.size();
     int i = 0;
     while (i < len) {
-        QString particle = matchParticleAt(text, i);
+        QString particle = matchParticleAt(source, i);
         if (!particle.isEmpty()) {
             int pLen = particle.size();
-            if (isStandaloneParticle(text, i, pLen)) {
+            if (isStandaloneParticle(source, i, pLen)) {
                 flushContent();
                 if (!result.isEmpty()
                     && !result.endsWith(QLatin1Char(' '))
@@ -808,7 +942,7 @@ QString RomajiConverter::toRomaji(const QString &text)
             continue;
         }
 
-        QChar ch = text.at(i);
+        QChar ch = source.at(i);
         if (isKana(ch) || isKanji(ch) || ch.isLetter() || ch.isNumber()) {
             content += ch;
             i += 1;

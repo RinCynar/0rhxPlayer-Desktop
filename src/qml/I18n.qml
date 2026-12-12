@@ -122,7 +122,6 @@ QtObject {
             "eqExportSuccess": "配置已导出",
             "eqImportSuccess": "配置已导入",
             "eqDevice": "输出设备",
-            "eqDeviceDefault": "默认",
             "eqDeviceFallback": "输出设备已断开，已切换至默认设备"
         },
         "en": {
@@ -239,7 +238,6 @@ QtObject {
             "eqExportSuccess": "Configuration exported",
             "eqImportSuccess": "Configuration imported",
             "eqDevice": "Output Device",
-            "eqDeviceDefault": "Default",
             "eqDeviceFallback": "Output device disconnected. Switched to the default device."
         },
         "ja": {
@@ -356,7 +354,6 @@ QtObject {
             "eqExportSuccess": "設定をエクスポートしました",
             "eqImportSuccess": "設定をインポートしました",
             "eqDevice": "出力デバイス",
-            "eqDeviceDefault": "デフォルト",
             "eqDeviceFallback": "出力デバイスが切断されました。デフォルトデバイスに切り替えました。"
         }
     }

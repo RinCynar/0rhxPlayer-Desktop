@@ -22,7 +22,8 @@ public:
         RomajiRole,
         IsActiveRole,
         HasWordsRole,
-        WordsRole
+        WordsRole,
+        RomajiSegmentsRole
     };
     Q_ENUM(LyricRoles)
 
@@ -67,6 +68,7 @@ private:
 
     QVector<LyricItem> m_lines;
     QVector<QString> m_romaji;
+    QVector<QVariantList> m_romajiSegments;
     int m_activeIndex = -1;
     bool m_hasTranslation = false;
     bool m_hasKana = false;

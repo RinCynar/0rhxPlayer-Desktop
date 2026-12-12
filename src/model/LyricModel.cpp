@@ -50,6 +50,8 @@ QVariant LyricModel::data(const QModelIndex &index, int role) const
         return item.hasWords;
     case WordsRole:
         return item.words;
+    case RomajiSegmentsRole:
+        return m_romajiSegments.value(index.row());
     default:
         return QVariant();
     }
@@ -65,6 +67,7 @@ QHash<int, QByteArray> LyricModel::roleNames() const
     roles[IsActiveRole] = "isActive";
     roles[HasWordsRole] = "hasWords";
     roles[WordsRole] = "words";
+    roles[RomajiSegmentsRole] = "romajiSegments";
     return roles;
 }
 
@@ -109,6 +112,7 @@ void LyricModel::clear()
     beginResetModel();
     m_lines.clear();
     m_romaji.clear();
+    m_romajiSegments.clear();
     m_activeIndex = -1;
     m_currentPositionMs = 0;
     endResetModel();
@@ -676,6 +680,8 @@ void LyricModel::parseLrcContent(const QString &content)
     bool hasKana = false;
     QVector<QString> romaji;
     romaji.reserve(result.size());
+    QVector<QVariantList> romajiSegments;
+    romajiSegments.reserve(result.size());
     for (const auto &it : result) {
         if (!it.trans.isEmpty()) {
             hasTrans = true;
@@ -687,14 +693,28 @@ void LyricModel::parseLrcContent(const QString &content)
         // Lines without kana yield an empty romaji (no romaji rendered).
         if (RomajiConverter::lineContainsKana(it.text)) {
             romaji.append(RomajiConverter::toRomaji(it.text));
+            // Aligned segments for per-word romaji layout: each segment pairs
+            // a source span of the Japanese line with its romaji.
+            const auto segs = RomajiConverter::toRomajiSegments(it.text);
+            QVariantList vSegs;
+            vSegs.reserve(segs.size());
+            for (const auto &s : segs) {
+                QVariantMap sm;
+                sm[QStringLiteral("source")] = s.source;
+                sm[QStringLiteral("romaji")] = s.romaji;
+                vSegs.append(sm);
+            }
+            romajiSegments.append(vSegs);
         } else {
             romaji.append(QString());
+            romajiSegments.append(QVariantList());
         }
     }
 
     beginResetModel();
     m_lines = result;
     m_romaji = romaji;
+    m_romajiSegments = romajiSegments;
     m_activeIndex = -1;
     endResetModel();
 
