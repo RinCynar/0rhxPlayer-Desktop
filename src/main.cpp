@@ -3657,6 +3657,109 @@ int main(int argc, char *argv[])
         });
     }
 
+    // --test-screenshot <name> : capture the real app window UI (not the splash screen)
+    // to a PNG after the first frame plus a settle delay, print the absolute saved path,
+    // and exit. Without the flag, startup behavior is unchanged.
+    if (app.arguments().contains("--test-screenshot")) {
+        QString screenshotArg;
+        const QStringList args = app.arguments();
+        for (int i = 1; i < args.size(); ++i) {
+            const QString a = args.at(i);
+            if (a == "--test-screenshot") {
+                if (i + 1 < args.size()) {
+                    screenshotArg = args.at(i + 1);
+                }
+                break;
+            }
+            if (a.startsWith("--test-screenshot=")) {
+                screenshotArg = a.mid(QStringLiteral("--test-screenshot=").length());
+                break;
+            }
+        }
+        if (screenshotArg.isEmpty()) {
+            screenshotArg = QStringLiteral("test-screenshot");
+        }
+
+        // Settle long enough for the main UI to render after the splash is hidden.
+        const int settleMs = 2200;
+        // Hard fallback so the process never hangs waiting for a frame event.
+        const int fallbackMs = 6000;
+
+        auto captureAndExit = [mainWindow, &app, screenshotArg]() {
+            if (app.property("__testScreenshotCaptured").toBool()) {
+                return;
+            }
+            app.setProperty("__testScreenshotCaptured", true);
+
+            if (!mainWindow) {
+                qWarning() << "[Test-Screenshot] Main window is null; cannot capture.";
+                QCoreApplication::exit(2);
+                return;
+            }
+            // Hide the splash overlay so the capture shows the real app UI, not the splash.
+            QObject *splash = mainWindow->findChild<QObject*>("splashScreen");
+            if (splash) {
+                splash->setProperty("visible", false);
+                splash->setProperty("opacity", 0.0);
+            }
+
+            QImage img = mainWindow->grabWindow();
+            if (img.isNull()) {
+                qWarning() << "[Test-Screenshot] QQuickWindow::grabWindow returned a null image.";
+                QCoreApplication::exit(3);
+                return;
+            }
+
+            QString dir;
+            QString base;
+            if (screenshotArg.contains('/') || screenshotArg.contains('\\')) {
+                QFileInfo fi(screenshotArg);
+                dir = fi.dir().path();
+                base = fi.fileName();
+                if (base.isEmpty()) {
+                    base = QStringLiteral("test-screenshot");
+                }
+            } else {
+                dir = QDir::currentPath();
+                base = screenshotArg;
+            }
+            if (!base.endsWith(".png", Qt::CaseInsensitive)) {
+                base += QStringLiteral(".png");
+            }
+
+            QString outPath = dir + QStringLiteral("/") + base;
+            bool ok = img.save(outPath, "PNG");
+            if (!ok) {
+                outPath = QCoreApplication::applicationDirPath() + QStringLiteral("/") + base;
+                ok = img.save(outPath, "PNG");
+            }
+            if (ok) {
+                qInfo() << "[Test-Screenshot] Saved:"
+                         << QDir::toNativeSeparators(QFileInfo(outPath).absoluteFilePath())
+                         << "size:" << img.size();
+                QCoreApplication::exit(0);
+            } else {
+                qWarning() << "[Test-Screenshot] Failed to save PNG to"
+                           << QDir::toNativeSeparators(QFileInfo(outPath).absoluteFilePath());
+                QCoreApplication::exit(4);
+            }
+        };
+
+        if (mainWindow) {
+            // Capture on the first swapped frame plus a settle delay, with a hard fallback.
+            auto *frameConn = new QMetaObject::Connection();
+            *frameConn = QObject::connect(mainWindow, &QQuickWindow::frameSwapped, mainWindow,
+                [frameConn, &app, mainWindow, captureAndExit, settleMs]() {
+                    QObject::disconnect(*frameConn);
+                    delete frameConn;
+                    QTimer::singleShot(settleMs, &app, captureAndExit);
+                });
+            QTimer::singleShot(fallbackMs, &app, captureAndExit);
+        } else {
+            QTimer::singleShot(settleMs, &app, captureAndExit);
+        }
+    }
+
     if (app.arguments().contains("--test-phase32")) {
         qInfo() << "=== Testing Phase 32: Navigation Rail Decoupling, Viewport Width & Preference Persistence ===";
         QTimer::singleShot(300, [&app, mainWindow]() {
