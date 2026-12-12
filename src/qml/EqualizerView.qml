@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import rhx.ui 1.0
 import rhx.theme 1.0
 import rhx.audio 1.0
+import rhx.i18n 1.0
 
 Item {
     id: root
@@ -42,6 +44,139 @@ Item {
     function formatDb(val) {
         if (Math.abs(val) < 0.05) return "0.0 dB";
         return (val > 0 ? "+" : "") + Number(val).toFixed(1) + " dB";
+    }
+
+    function formatFreq(hz) {
+        var f = Math.max(20, Math.min(20000, hz));
+        if (f >= 1000) {
+            var khz = f / 1000.0;
+            if (khz >= 10) return Math.round(khz) + " kHz";
+            return Number(khz).toFixed(1) + " kHz";
+        }
+        return Math.round(f) + " Hz";
+    }
+
+    // Logarithmic mapping: slider position 0..1 -> frequency 20..20000 Hz
+    function sliderToFreq(pos) {
+        var p = Math.max(0.0, Math.min(1.0, pos));
+        return 20.0 * Math.pow(1000.0, p);
+    }
+
+    function freqToSlider(hz) {
+        var f = Math.max(20.0, Math.min(20000.0, hz));
+        return Math.log(f / 20.0) / Math.log(1000.0);
+    }
+
+    // Q mapping: slider position 0..1 -> Q 0.1..10
+    function sliderToQ(pos) {
+        var p = Math.max(0.0, Math.min(1.0, pos));
+        return 0.1 + p * 9.9;
+    }
+
+    function qToSlider(q) {
+        var v = Math.max(0.1, Math.min(10.0, q));
+        return (v - 0.1) / 9.9;
+    }
+
+    // Toast message for import/export feedback
+    property string toastMessage: ""
+
+    Timer {
+        id: toastTimer
+        interval: 3000
+        onTriggered: root.toastMessage = ""
+    }
+
+    function showToast(msg) {
+        toastMessage = msg;
+        toastTimer.restart();
+    }
+
+    // Output device list model for the selector (refreshed on device changes)
+    readonly property var deviceModel: {
+        var list = [];
+        var devs = AudioEngine.outputDevices;
+        for (var i = 0; i < devs.length; i++) {
+            list.push({ value: devs[i], label: devs[i] });
+        }
+        return list;
+    }
+
+    Connections {
+        target: AudioEngine
+        function onOutputDevicesChanged() {
+            deviceCombo.model = root.deviceModel;
+        }
+        function onSelectedDeviceChanged() {
+            deviceCombo.currentValue = AudioEngine.selectedDevice;
+        }
+    }
+
+    // Import EQ configuration file dialog
+    FileDialog {
+        id: importDialog
+        title: qsTr("Import EQ Configuration")
+        nameFilters: [qsTr("EQ Configuration (*.json)"), qsTr("All Files (*.*)")]
+        onAccepted: {
+            var path = selectedFile.toString();
+            if (path.indexOf("file:///") === 0) {
+                path = path.substring(8);
+            } else if (path.indexOf("file://") === 0) {
+                path = path.substring(7);
+            }
+            var ok = AudioEngine.importEqFromFile(path);
+            if (ok) {
+                showToast(I18n.t("eqImportSuccess"));
+            } else {
+                showToast(I18n.t("eqImportError"));
+            }
+        }
+    }
+
+    // Export EQ configuration file dialog
+    FileDialog {
+        id: exportDialog
+        title: qsTr("Export EQ Configuration")
+        nameFilters: [qsTr("EQ Configuration (*.json)"), qsTr("All Files (*.*)")]
+        defaultSuffix: "json"
+        onAccepted: {
+            var path = selectedFile.toString();
+            if (path.indexOf("file:///") === 0) {
+                path = path.substring(8);
+            } else if (path.indexOf("file://") === 0) {
+                path = path.substring(7);
+            }
+            var ok = AudioEngine.exportEqToFile(path);
+            if (ok) {
+                showToast(I18n.t("eqExportSuccess"));
+            } else {
+                showToast(I18n.t("eqImportError"));
+            }
+        }
+    }
+
+    // Toast overlay
+    Rectangle {
+        visible: root.toastMessage.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        width: Math.min(root.width - 64, toastText.implicitWidth + 32)
+        height: 40
+        radius: 20
+        color: Theme.surfaceContainerHighest
+        border.width: 1
+        border.color: Theme.borderSubtle
+        z: 200
+
+        Text {
+            id: toastText
+            anchors.centerIn: parent
+            text: root.toastMessage
+            font.pixelSize: 12
+            font.bold: true
+            color: Theme.textPrimary
+        }
     }
 
     // Solid Window-level Background (100% Flat M3)
@@ -100,17 +235,97 @@ Item {
             }
 
             Text {
-                text: qsTr("10-Band Pro Graphic Equalizer with Biquad Filters & Gain Control")
+                text: I18n.t("eqSubtitle")
                 font.pixelSize: 13
                 color: Theme.textMuted
             }
         }
 
-        // Top Right: Reset Button + Master Switch
+        // Top Right: Import/Export + Reset Button + Master Switch
         RowLayout {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 16
+            spacing: 12
+
+            // Import Capsule Button
+            Rectangle {
+                height: 34
+                radius: 17
+                color: importMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                border.width: 1
+                border.color: Theme.borderSubtle
+                implicitWidth: importRow.implicitWidth + 22
+
+                Behavior on color { ColorAnimation { duration: 150 } }
+
+                RowLayout {
+                    id: importRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    SvgIcon {
+                        width: 13
+                        height: 13
+                        source: "qrc:/assets/icons/arrow_down.svg"
+                        color: Theme.textPrimary
+                    }
+
+                    Text {
+                        text: I18n.t("eqImport")
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Theme.textPrimary
+                    }
+                }
+
+                MouseArea {
+                    id: importMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: importDialog.open()
+                }
+            }
+
+            // Export Capsule Button
+            Rectangle {
+                height: 34
+                radius: 17
+                color: exportMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                border.width: 1
+                border.color: Theme.borderSubtle
+                implicitWidth: exportRow.implicitWidth + 22
+
+                Behavior on color { ColorAnimation { duration: 150 } }
+
+                RowLayout {
+                    id: exportRow
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    SvgIcon {
+                        width: 13
+                        height: 13
+                        source: "qrc:/assets/icons/arrow_up.svg"
+                        color: Theme.textPrimary
+                    }
+
+                    Text {
+                        text: I18n.t("eqExport")
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Theme.textPrimary
+                    }
+                }
+
+                MouseArea {
+                    id: exportMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: exportDialog.open()
+                }
+            }
 
             // Reset Capsule Button
             Rectangle {
@@ -200,6 +415,77 @@ Item {
             id: eqContentCol
             width: eqFlickable.contentWidth
             spacing: 20
+
+            // ----------------------------------------------------------------
+            // 0. Unplug Fallback State Indicator
+            // ----------------------------------------------------------------
+            Rectangle {
+                visible: AudioEngine.deviceFallbackActive
+                Layout.fillWidth: true
+                radius: 16
+                color: Theme.surfaceContainerHigh
+                border.width: 1
+                border.color: Theme.outlineVariant
+                implicitHeight: 50
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 10
+
+                    SvgIcon {
+                        width: 18
+                        height: 18
+                        source: "qrc:/assets/icons/info.svg"
+                        color: Theme.primary
+                    }
+
+                    Text {
+                        text: I18n.t("eqDeviceFallback")
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Theme.textPrimary
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // ----------------------------------------------------------------
+            // 0.1 Output Device Selector Card
+            // ----------------------------------------------------------------
+            Rectangle {
+                Layout.fillWidth: true
+                radius: 20
+                color: Theme.surfaceContainerLow
+                border.width: 1
+                border.color: Theme.borderSubtle
+                implicitHeight: deviceCol.implicitHeight + 36
+
+                ColumnLayout {
+                    id: deviceCol
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 12
+
+                    Text {
+                        text: I18n.t("eqDevice")
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: Theme.textMuted
+                    }
+
+                    M3ComboBox {
+                        id: deviceCombo
+                        Layout.fillWidth: true
+                        model: root.deviceModel
+                        currentValue: AudioEngine.selectedDevice
+                        onValueChanged: function(val) {
+                            AudioEngine.selectOutputDevice(val);
+                        }
+                    }
+                }
+            }
 
             // ----------------------------------------------------------------
             // 1. Sound Presets Card
@@ -488,148 +774,399 @@ Item {
                         }
                     }
 
-                    // B. 10 Vertical Sliders Grid
-                    RowLayout {
+                    // B. 10 Expandable Parametric Band Rows
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        spacing: 10
 
                         Repeater {
                             model: root.bandFrequencies
 
                             delegate: Rectangle {
-                                id: bandCol
+                                id: bandCard
                                 readonly property int bandIndex: index
-                                readonly property real currentGain: (AudioEngine.eqBands && AudioEngine.eqBands.length > index)
-                                                                    ? AudioEngine.eqBands[index] : 0.0
+                                readonly property real bandFreq: (AudioEngine.eqBandFreqs && AudioEngine.eqBandFreqs.length > index) ? AudioEngine.eqBandFreqs[index] : modelData.freq
+                                readonly property real bandGain: (AudioEngine.eqBands && AudioEngine.eqBands.length > index) ? AudioEngine.eqBands[index] : 0.0
+                                readonly property real bandQ: (AudioEngine.eqBandQs && AudioEngine.eqBandQs.length > index) ? AudioEngine.eqBandQs[index] : 1.414
+                                readonly property bool bandBypass: (AudioEngine.eqBandBypass && AudioEngine.eqBandBypass.length > index) ? AudioEngine.eqBandBypass[index] : false
+
+                                property bool expanded: false
 
                                 Layout.fillWidth: true
-                                height: 290
+                                Layout.preferredHeight: bandCard.expanded ? 232 : 132
                                 radius: 16
-                                color: vMouse.containsMouse ? Theme.surfaceContainerHigh : Theme.surfaceContainer
+                                color: Theme.surfaceContainer
                                 border.width: 1
                                 border.color: Theme.borderSubtle
 
-                                Behavior on color { ColorAnimation { duration: 120 } }
-
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 8
+                                    anchors.margins: 14
+                                    spacing: 10
 
-                                    // 1. Gain Value Badge (Top, double click resets to 0.0)
-                                    Rectangle {
+                                    // Header Row
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        height: 26
-                                        radius: 6
-                                        color: Theme.surfaceContainerHighest
+                                        spacing: 14
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: root.formatDb(bandCol.currentGain)
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                            color: (Math.abs(bandCol.currentGain) > 0.05) ? Theme.primary : Theme.textPrimary
+                                        // Vertical Gain Slider
+                                        Item {
+                                            id: gainSliderArea
+                                            Layout.preferredWidth: 44
+                                            Layout.preferredHeight: 92
+
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                spacing: 4
+
+                                                // Gain Badge
+                                                Rectangle {
+                                                    Layout.fillWidth: true
+                                                    height: 22
+                                                    radius: 6
+                                                    color: Theme.surfaceContainerHighest
+                                                    border.width: 1
+                                                    border.color: Theme.borderSubtle
+
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: root.formatDb(bandCard.bandGain)
+                                                        font.pixelSize: 9
+                                                        font.bold: true
+                                                        color: (Math.abs(bandCard.bandGain) > 0.05) ? Theme.primary : Theme.textPrimary
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onDoubleClicked: AudioEngine.setEqBand(bandCard.bandIndex, 0.0)
+                                                    }
+                                                }
+
+                                                // Vertical Track
+                                                Item {
+                                                    id: vTrack
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
+
+                                                    Rectangle {
+                                                        anchors.centerIn: parent
+                                                        width: 6
+                                                        height: parent.height - 10
+                                                        radius: 3
+                                                        color: Theme.surfaceContainerHighest
+
+                                                        Rectangle {
+                                                            anchors.centerIn: parent
+                                                            width: 12
+                                                            height: 2
+                                                            radius: 1
+                                                            color: Theme.outline
+                                                        }
+
+                                                        Rectangle {
+                                                            readonly property real trackH: parent.height
+                                                            readonly property real centerY: trackH * 0.5
+                                                            readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCard.bandGain))) / 24.0
+                                                            readonly property real targetY: gainRatio * trackH
+                                                            x: 0
+                                                            y: Math.min(centerY, targetY)
+                                                            width: parent.width
+                                                            height: Math.abs(targetY - centerY)
+                                                            radius: 3
+                                                            color: Theme.primary
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        id: vThumb
+                                                        readonly property real trackH: parent.height - 10
+                                                        readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCard.bandGain))) / 24.0
+                                                        y: 5 + Math.max(0, Math.min(trackH, gainRatio * trackH)) - (height * 0.5)
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        width: 16
+                                                        height: 16
+                                                        radius: 8
+                                                        color: Theme.primary
+                                                        border.width: 2
+                                                        border.color: Theme.onPrimary
+                                                        scale: vMouse.pressed ? 1.15 : (vMouse.containsMouse ? 1.08 : 1.0)
+
+                                                        Behavior on scale { NumberAnimation { duration: 100 } }
+                                                    }
+
+                                                    MouseArea {
+                                                        id: vMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+
+                                                        function updateGain(mouseY) {
+                                                            var trackH = height - 10;
+                                                            var relY = Math.max(0.0, Math.min(trackH, mouseY - 5));
+                                                            var ratio = relY / trackH;
+                                                            var gain = 12.0 - (ratio * 24.0);
+                                                            gain = Math.round(gain * 10) / 10;
+                                                            AudioEngine.setEqBand(bandCard.bandIndex, gain);
+                                                        }
+
+                                                        onPositionChanged: function(mouse) {
+                                                            if (pressed) updateGain(mouse.y);
+                                                        }
+                                                        onPressed: function(mouse) {
+                                                            updateGain(mouse.y);
+                                                        }
+                                                        onDoubleClicked: {
+                                                            AudioEngine.setEqBand(bandCard.bandIndex, 0.0);
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
 
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onDoubleClicked: AudioEngine.setEqBand(bandCol.bandIndex, 0.0)
-                                        }
-                                    }
+                                        // Band Info
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 4
 
-                                    // 2. Vertical Slider Track Area
-                                    Item {
-                                        id: vSliderArea
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-
-                                        // Vertical Track Background
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: 6
-                                            height: parent.height - 18
-                                            radius: 3
-                                            color: Theme.surfaceContainerHighest
-
-                                            // 0dB Center Horizontal Notch
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: 14
-                                                height: 2
-                                                radius: 1
-                                                color: Theme.outline
+                                            Text {
+                                                text: I18n.t("eqBand") + " " + (bandCard.bandIndex + 1)
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                                color: Theme.textPrimary
                                             }
 
-                                            // Active Bidirectional Fill
-                                            Rectangle {
-                                                readonly property real trackH: parent.height
-                                                readonly property real centerY: trackH * 0.5
-                                                // Gain: +12 is at y=0 (top), -12 is at y=trackH (bottom)
-                                                readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCol.currentGain))) / 24.0
-                                                readonly property real targetY: gainRatio * trackH
-
-                                                x: 0
-                                                y: Math.min(centerY, targetY)
-                                                width: parent.width
-                                                height: Math.abs(targetY - centerY)
-                                                radius: 3
+                                            Text {
+                                                text: root.formatFreq(bandCard.bandFreq)
+                                                font.pixelSize: 12
+                                                font.bold: true
                                                 color: Theme.primary
                                             }
+
+                                            Text {
+                                                text: root.formatDb(bandCard.bandGain)
+                                                font.pixelSize: 11
+                                                color: Theme.textMuted
+                                            }
                                         }
 
-                                        // Thumb Handle
-                                        Rectangle {
-                                            id: vThumb
-                                            readonly property real trackH: parent.height - 18
-                                            readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCol.currentGain))) / 24.0
-                                            y: 9 + Math.max(0, Math.min(trackH, gainRatio * trackH)) - (height * 0.5)
-                                            anchors.horizontalCenter: parent.horizontalCenter
-                                            width: 18
-                                            height: 18
-                                            radius: 9
-                                            color: Theme.primary
-                                            border.width: 2
-                                            border.color: Theme.onPrimary
-                                            scale: vMouse.pressed ? 1.15 : (vMouse.containsMouse ? 1.08 : 1.0)
+                                        // Bypass Switch + Expand
+                                        RowLayout {
+                                            spacing: 12
+                                            Layout.alignment: Qt.AlignVCenter
 
-                                            Behavior on scale { NumberAnimation { duration: 100 } }
-                                        }
-
-                                        MouseArea {
-                                            id: vMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-
-                                            function updateGain(mouseY) {
-                                                var trackH = height - 18;
-                                                var relY = Math.max(0.0, Math.min(trackH, mouseY - 9));
-                                                var ratio = relY / trackH; // 0.0 at top (+12), 1.0 at bottom (-12)
-                                                var gain = 12.0 - (ratio * 24.0);
-                                                gain = Math.round(gain * 10) / 10;
-                                                AudioEngine.setEqBand(bandCol.bandIndex, gain);
+                                            RowLayout {
+                                                spacing: 6
+                                                Text {
+                                                    text: I18n.t("eqBandBypass")
+                                                    font.pixelSize: 11
+                                                    color: bandCard.bandBypass ? Theme.primary : Theme.textMuted
+                                                }
+                                                M3Switch {
+                                                    checked: bandCard.bandBypass
+                                                    onToggled: function(val) {
+                                                        AudioEngine.setEqBandBypass(bandCard.bandIndex, val);
+                                                    }
+                                                }
                                             }
 
-                                            onPositionChanged: function(mouse) {
-                                                if (pressed) updateGain(mouse.y);
-                                            }
-                                            onPressed: function(mouse) {
-                                                updateGain(mouse.y);
-                                            }
-                                            onDoubleClicked: {
-                                                AudioEngine.setEqBand(bandCol.bandIndex, 0.0);
+                                            Rectangle {
+                                                width: 28
+                                                height: 28
+                                                radius: 14
+                                                color: expandMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                                                border.width: 1
+                                                border.color: Theme.borderSubtle
+
+                                                SvgIcon {
+                                                    anchors.centerIn: parent
+                                                    width: 16
+                                                    height: 16
+                                                    source: bandCard.expanded ? "qrc:/assets/icons/chevron_up.svg" : "qrc:/assets/icons/chevron_down.svg"
+                                                    color: Theme.textMuted
+                                                }
+
+                                                MouseArea {
+                                                    id: expandMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: bandCard.expanded = !bandCard.expanded
+                                                }
                                             }
                                         }
                                     }
 
-                                    // 3. Frequency Label (Bottom)
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: modelData.label
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        color: (Math.abs(bandCol.currentGain) > 0.05) ? Theme.primary : Theme.textMuted
+                                    // Detail (visible when expanded)
+                                    Rectangle {
+                                        visible: bandCard.expanded
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 72
+                                        radius: 12
+                                        color: Theme.surfaceContainerLow
+                                        border.width: 1
+                                        border.color: Theme.borderSubtle
+
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 12
+                                            spacing: 10
+
+                                            // Frequency Slider
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+
+                                                Text {
+                                                    text: I18n.t("eqBandFrequency")
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    color: Theme.textPrimary
+                                                    Layout.preferredWidth: 64
+                                                }
+
+                                                Item {
+                                                    id: freqSliderTrack
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
+                                                    height: 24
+
+                                                    Rectangle {
+                                                        anchors.centerIn: parent
+                                                        width: parent.width
+                                                        height: 4
+                                                        radius: 2
+                                                        color: Theme.surfaceContainerHighest
+
+                                                        Rectangle {
+                                                            readonly property real thumbX: root.freqToSlider(bandCard.bandFreq) * parent.width
+                                                            x: 0
+                                                            y: 0
+                                                            width: thumbX
+                                                            height: parent.height
+                                                            radius: 2
+                                                            color: Theme.primary
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        x: Math.max(0, Math.min(parent.width - width, root.freqToSlider(bandCard.bandFreq) * parent.width - width * 0.5))
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: 14
+                                                        height: 14
+                                                        radius: 7
+                                                        color: Theme.primary
+                                                        border.width: 2
+                                                        border.color: Theme.onPrimary
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+
+                                                        function updateFreq(mouseX) {
+                                                            var pos = Math.max(0.0, Math.min(1.0, mouseX / width));
+                                                            var hz = Math.round(root.sliderToFreq(pos) / 10) * 10;
+                                                            AudioEngine.setEqBandFrequency(bandCard.bandIndex, hz);
+                                                        }
+
+                                                        onPositionChanged: function(mouse) {
+                                                            if (pressed) updateFreq(mouse.x);
+                                                        }
+                                                        onPressed: function(mouse) {
+                                                            updateFreq(mouse.x);
+                                                        }
+                                                    }
+                                                }
+
+                                                Text {
+                                                    text: root.formatFreq(bandCard.bandFreq)
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: Theme.textMuted
+                                                    Layout.preferredWidth: 64
+                                                }
+                                            }
+
+                                            // Q Slider
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+
+                                                Text {
+                                                    text: I18n.t("eqBandQ")
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    color: Theme.textPrimary
+                                                    Layout.preferredWidth: 64
+                                                }
+
+                                                Item {
+                                                    id: qSliderTrack
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
+                                                    height: 24
+
+                                                    Rectangle {
+                                                        anchors.centerIn: parent
+                                                        width: parent.width
+                                                        height: 4
+                                                        radius: 2
+                                                        color: Theme.surfaceContainerHighest
+
+                                                        Rectangle {
+                                                            readonly property real thumbX: root.qToSlider(bandCard.bandQ) * parent.width
+                                                            x: 0
+                                                            y: 0
+                                                            width: thumbX
+                                                            height: parent.height
+                                                            radius: 2
+                                                            color: Theme.primary
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        x: Math.max(0, Math.min(parent.width - width, root.qToSlider(bandCard.bandQ) * parent.width - width * 0.5))
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: 14
+                                                        height: 14
+                                                        radius: 7
+                                                        color: Theme.primary
+                                                        border.width: 2
+                                                        border.color: Theme.onPrimary
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+
+                                                        function updateQ(mouseX) {
+                                                            var pos = Math.max(0.0, Math.min(1.0, mouseX / width));
+                                                            var q = Math.round(root.sliderToQ(pos) * 100) / 100;
+                                                            AudioEngine.setEqBandQ(bandCard.bandIndex, q);
+                                                        }
+
+                                                        onPositionChanged: function(mouse) {
+                                                            if (pressed) updateQ(mouse.x);
+                                                        }
+                                                        onPressed: function(mouse) {
+                                                            updateQ(mouse.x);
+                                                        }
+                                                    }
+                                                }
+
+                                                Text {
+                                                    text: Number(bandCard.bandQ).toFixed(2)
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: Theme.textMuted
+                                                    Layout.preferredWidth: 64
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

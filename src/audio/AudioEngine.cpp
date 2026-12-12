@@ -11,7 +11,15 @@
 #include <QSettings>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QTextStream>
+#include <QRegularExpression>
 #include <cmath>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 // ============================================================================
 // AudioEngineWorker Implementation (Native Worker Thread)
@@ -20,6 +28,15 @@
 AudioEngineWorker::AudioEngineWorker(QObject *parent)
     : QObject(parent)
 {
+    static const float EQ_FREQS[10] = {
+        31.25f, 62.5f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
+    };
+    for (int i = 0; i < 10; ++i) {
+        m_eqBandParams[i].frequency = EQ_FREQS[i];
+        m_eqBandParams[i].gain = 0.0f;
+        m_eqBandParams[i].q = 1.414f;
+        m_eqBandParams[i].bypass = false;
+    }
 }
 
 AudioEngineWorker::~AudioEngineWorker()
@@ -71,6 +88,7 @@ bool AudioEngineWorker::initAudioOutput()
 #endif
 
     // Detect actual default audio output device
+    enumerateDevices();
     BASS_DEVICEINFO devInfo;
     QString selectedName;
     for (int d = 1; BASS_GetDeviceInfo(d, &devInfo); ++d) {
@@ -97,6 +115,26 @@ bool AudioEngineWorker::initAudioOutput()
     
     emit exclusiveStatusChanged(m_isExclusive);
     return true;
+}
+
+void AudioEngineWorker::enumerateDevices()
+{
+    QStringList names;
+    QStringList keys;
+    BASS_DEVICEINFO devInfo;
+    for (int d = 1; BASS_GetDeviceInfo(d, &devInfo); ++d) {
+        if (!(devInfo.flags & BASS_DEVICE_ENABLED)) {
+            continue;
+        }
+        QString name = QString::fromUtf8(devInfo.name);
+        if (name.isEmpty() || name == QStringLiteral("Default")) {
+            continue;
+        }
+        names.append(name);
+        keys.append(QString::number(d));
+    }
+    qDebug() << "[AudioEngineWorker] Output devices enumerated:" << names.size() << names;
+    emit deviceListChanged(names, keys);
 }
 
 void AudioEngineWorker::shutdown()
@@ -425,14 +463,16 @@ void AudioEngineWorker::processEqDsp(float *data, size_t sampleCount)
 
 void AudioEngineWorker::recalculateEqFilters()
 {
-    static const float EQ_FREQS[10] = {
-        31.25f, 62.5f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
-    };
-
     float sr = (m_currentSampleRate > 0.0f) ? m_currentSampleRate : 44100.0f;
     EqFilterCoeffs newCoeffs[10];
     for (int i = 0; i < 10; ++i) {
-        newCoeffs[i] = EqFilterCoeffs::calculate(sr, EQ_FREQS[i], m_eqBands[i]);
+        const EqBandParams &bp = m_eqBandParams[i];
+        // A bypassed band keeps its slot in the chain but is neutral (pass-through).
+        if (bp.bypass || std::abs(bp.gain) < 0.05f) {
+            newCoeffs[i] = EqFilterCoeffs::calculate(sr, bp.frequency, 0.0f, bp.q);
+        } else {
+            newCoeffs[i] = EqFilterCoeffs::calculate(sr, bp.frequency, bp.gain, bp.q);
+        }
     }
     float newPreamp = std::pow(10.0f, std::clamp(m_eqPreampDb, -12.0f, 12.0f) / 20.0f);
 
@@ -467,7 +507,7 @@ void AudioEngineWorker::setEqPreamp(float preampDb)
 void AudioEngineWorker::setEqBands(const QList<float> &bands)
 {
     for (int i = 0; i < 10 && i < bands.size(); ++i) {
-        m_eqBands[i] = bands[i];
+        m_eqBandParams[i].gain = bands[i];
     }
     recalculateEqFilters();
 }
@@ -475,14 +515,74 @@ void AudioEngineWorker::setEqBands(const QList<float> &bands)
 void AudioEngineWorker::setEqBand(int index, float gainDb)
 {
     if (index >= 0 && index < 10) {
-        m_eqBands[index] = gainDb;
-        static const float EQ_FREQS[10] = {
-            31.25f, 62.5f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
-        };
-        float sr = (m_currentSampleRate > 0.0f) ? m_currentSampleRate : 44100.0f;
-        EqFilterCoeffs newC = EqFilterCoeffs::calculate(sr, EQ_FREQS[index], gainDb);
+        m_eqBandParams[index].gain = gainDb;
+        recalculateEqFilters();
+    }
+}
+
+void AudioEngineWorker::setEqBandFrequency(int index, float frequency)
+{
+    if (index >= 0 && index < 10) {
+        m_eqBandParams[index].frequency = std::clamp(frequency, 20.0f, 20000.0f);
+        recalculateEqFilters();
+    }
+}
+
+void AudioEngineWorker::setEqBandQ(int index, float q)
+{
+    if (index >= 0 && index < 10) {
+        m_eqBandParams[index].q = std::clamp(q, 0.1f, 10.0f);
+        recalculateEqFilters();
+    }
+}
+
+void AudioEngineWorker::setEqBandBypass(int index, bool bypass)
+{
+    if (index >= 0 && index < 10) {
+        m_eqBandParams[index].bypass = bypass;
+        recalculateEqFilters();
+    }
+}
+
+void AudioEngineWorker::setEqBandParams(int index, const EqBandParams &params)
+{
+    if (index >= 0 && index < 10) {
+        m_eqBandParams[index] = params;
+        m_eqBandParams[index].frequency = std::clamp(params.frequency, 20.0f, 20000.0f);
+        m_eqBandParams[index].gain = std::clamp(params.gain, -12.0f, 12.0f);
+        m_eqBandParams[index].q = std::clamp(params.q, 0.1f, 10.0f);
+        recalculateEqFilters();
+    }
+}
+
+void AudioEngineWorker::dumpEqParams()
+{
+    EqBandParams params[10];
+    EqFilterCoeffs coeffs[10];
+    float preampLinear;
+    bool enabled;
+    {
         std::lock_guard<std::mutex> lock(m_eqMutex);
-        m_eqCoeffs[index] = newC;
+        for (int i = 0; i < 10; ++i) {
+            params[i] = m_eqBandParams[i];
+            coeffs[i] = m_eqCoeffs[i];
+        }
+        preampLinear = m_eqPreampLinear;
+        enabled = m_eqEnabled;
+    }
+    qDebug() << "[AudioEngineWorker][EQ-DUMP] enabled=" << enabled
+             << "preampDb=" << m_eqPreampDb
+             << "preampLinear=" << preampLinear
+             << "sampleRate=" << m_currentSampleRate;
+    for (int i = 0; i < 10; ++i) {
+        qDebug() << "[AudioEngineWorker][EQ-DUMP] band" << i
+                 << "freq=" << params[i].frequency
+                 << "gain=" << params[i].gain
+                 << "q=" << params[i].q
+                 << "bypass=" << (params[i].bypass ? "true" : "false")
+                 << "coeff[b0,b1,b2,a1,a2]="
+                 << coeffs[i].b0 << coeffs[i].b1 << coeffs[i].b2
+                 << coeffs[i].a1 << coeffs[i].a2;
     }
 }
 
@@ -527,6 +627,7 @@ AudioEngine::AudioEngine(QObject *parent)
     connect(this, &AudioEngine::requestShutdown, m_worker, &AudioEngineWorker::shutdown, Qt::QueuedConnection);
 
     if (qApp) {
+        qApp->installNativeEventFilter(this);
         connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
             if (m_workerThread.isRunning()) {
                 emit requestShutdown();
@@ -574,11 +675,21 @@ AudioEngine::AudioEngine(QObject *parent)
     }, Qt::QueuedConnection);
 
     connect(m_worker, &AudioEngineWorker::deviceDetected, this, [this](const QString &name) {
+        m_defaultDeviceName = name;
         if (m_deviceName != name) {
             m_deviceName = name;
             emit deviceChanged(m_deviceName);
         }
+        // On first detection, anchor the selected device to the system default
+        // and load that device's stored EQ config (or base defaults).
+        if (m_selectedDevice.isEmpty()) {
+            m_selectedDevice = name;
+            emit selectedDeviceChanged(m_selectedDevice);
+            loadEqSettings();
+        }
     }, Qt::QueuedConnection);
+
+    connect(m_worker, &AudioEngineWorker::deviceListChanged, this, &AudioEngine::onDeviceListChanged, Qt::QueuedConnection);
 
     connect(m_worker, &AudioEngineWorker::exclusiveStatusChanged, this, [this](bool excl) {
         if (m_isExclusive != excl) {
@@ -613,12 +724,29 @@ AudioEngine::AudioEngine(QObject *parent)
     connect(this, &AudioEngine::requestSetEqPreamp, m_worker, &AudioEngineWorker::setEqPreamp, Qt::QueuedConnection);
     connect(this, &AudioEngine::requestSetEqBands, m_worker, &AudioEngineWorker::setEqBands, Qt::QueuedConnection);
     connect(this, &AudioEngine::requestSetEqBand, m_worker, &AudioEngineWorker::setEqBand, Qt::QueuedConnection);
+    connect(this, &AudioEngine::requestSetEqBandFrequency, m_worker, &AudioEngineWorker::setEqBandFrequency, Qt::QueuedConnection);
+    connect(this, &AudioEngine::requestSetEqBandQ, m_worker, &AudioEngineWorker::setEqBandQ, Qt::QueuedConnection);
+    connect(this, &AudioEngine::requestSetEqBandBypass, m_worker, &AudioEngineWorker::setEqBandBypass, Qt::QueuedConnection);
+    connect(this, &AudioEngine::requestDumpEqParams, m_worker, &AudioEngineWorker::dumpEqParams, Qt::QueuedConnection);
     connect(this, &AudioEngine::requestSetWindowActive, m_worker, &AudioEngineWorker::setWindowActive, Qt::QueuedConnection);
+    connect(this, &AudioEngine::requestEnumerateDevices, m_worker, &AudioEngineWorker::enumerateDevices, Qt::QueuedConnection);
+
+    // Install native event filter to detect device changes (WM_DEVICECHANGE)
+    // for unplug fallback handling.
 
     // Initialize 10 EQ bands and load persisted settings
     m_eqBands.reserve(10);
+    m_eqBandFreqs.reserve(10);
+    m_eqBandQs.reserve(10);
+    m_eqBandBypass.reserve(10);
+    static const float DEFAULT_EQ_FREQS[10] = {
+        31.25f, 62.5f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
+    };
     for (int i = 0; i < 10; ++i) {
         m_eqBands.append(0.0f);
+        m_eqBandFreqs.append(DEFAULT_EQ_FREQS[i]);
+        m_eqBandQs.append(1.414f);
+        m_eqBandBypass.append(false);
     }
     loadEqSettings();
 
@@ -1178,6 +1306,46 @@ void AudioEngine::setEqBand(int index, float gainDb)
     saveEqSettings();
 }
 
+void AudioEngine::setEqBandFrequency(int index, float frequency)
+{
+    if (index < 0 || index >= 10 || index >= m_eqBandFreqs.size()) return;
+    float val = std::clamp(frequency, 20.0f, 20000.0f);
+    if (std::abs(m_eqBandFreqs[index] - val) < 0.5f) return;
+
+    m_eqBandFreqs[index] = val;
+    emit eqBandParamsChanged();
+    emit requestSetEqBandFrequency(index, val);
+    saveEqSettings();
+}
+
+void AudioEngine::setEqBandQ(int index, float q)
+{
+    if (index < 0 || index >= 10 || index >= m_eqBandQs.size()) return;
+    float val = std::clamp(q, 0.1f, 10.0f);
+    if (std::abs(m_eqBandQs[index] - val) < 0.01f) return;
+
+    m_eqBandQs[index] = val;
+    emit eqBandParamsChanged();
+    emit requestSetEqBandQ(index, val);
+    saveEqSettings();
+}
+
+void AudioEngine::setEqBandBypass(int index, bool bypass)
+{
+    if (index < 0 || index >= 10 || index >= m_eqBandBypass.size()) return;
+    if (m_eqBandBypass[index] == bypass) return;
+
+    m_eqBandBypass[index] = bypass;
+    emit eqBandParamsChanged();
+    emit requestSetEqBandBypass(index, bypass);
+    saveEqSettings();
+}
+
+void AudioEngine::dumpEqParams()
+{
+    emit requestDumpEqParams();
+}
+
 void AudioEngine::applyEqPreset(const QString &presetName)
 {
     auto it = S_EQ_PRESETS.find(presetName);
@@ -1197,19 +1365,31 @@ void AudioEngine::applyEqPreset(const QString &presetName)
 
 void AudioEngine::resetEq()
 {
-    // Reset gains and preamp to Flat; DO NOT disable or change m_eqEnabled!
+    // Reset gains, parametric params and preamp to Flat defaults; DO NOT disable m_eqEnabled!
     m_eqPreamp = 0.0f;
     m_eqPreset = QStringLiteral("Flat");
+    static const float DEFAULT_EQ_FREQS[10] = {
+        31.25f, 62.5f, 125.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 16000.0f
+    };
     for (int i = 0; i < 10; ++i) {
         m_eqBands[i] = 0.0f;
+        m_eqBandFreqs[i] = DEFAULT_EQ_FREQS[i];
+        m_eqBandQs[i] = 1.414f;
+        m_eqBandBypass[i] = false;
     }
 
     emit eqPreampChanged(m_eqPreamp);
     emit eqPresetChanged(m_eqPreset);
     emit eqBandsChanged();
+    emit eqBandParamsChanged();
 
     emit requestSetEqPreamp(0.0f);
     emit requestSetEqBands(m_eqBands);
+    for (int i = 0; i < 10; ++i) {
+        emit requestSetEqBandFrequency(i, m_eqBandFreqs[i]);
+        emit requestSetEqBandQ(i, m_eqBandQs[i]);
+        emit requestSetEqBandBypass(i, m_eqBandBypass[i]);
+    }
 
     saveEqSettings();
 }
@@ -1217,46 +1397,489 @@ void AudioEngine::resetEq()
 void AudioEngine::loadEqSettings()
 {
     QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
-    settings.beginGroup("Equalizer");
+    // Load from the selected device's stored config when present; otherwise fall
+    // back to the base [Equalizer] group (the default for new devices).
+    QString group = QStringLiteral("Equalizer");
+    if (!m_selectedDevice.isEmpty()) {
+        QString deviceGroup = QStringLiteral("Equalizer/Devices/") + sanitizeDeviceKey(m_selectedDevice);
+        settings.beginGroup(deviceGroup);
+        bool hasDeviceConfig = settings.contains("enabled") || settings.contains("bands");
+        settings.endGroup();
+        if (hasDeviceConfig) {
+            group = deviceGroup;
+        }
+    }
+    settings.beginGroup(group);
     m_eqEnabled = settings.value("enabled", false).toBool();
     m_eqPreamp = settings.value("preamp", 0.0f).toFloat();
     m_eqPreset = settings.value("preset", QStringLiteral("Flat")).toString();
 
-    QVariant bandListVar = settings.value("bands");
-    if (bandListVar.isValid()) {
-        QList<QVariant> list = bandListVar.toList();
-        for (int i = 0; i < 10 && i < list.size(); ++i) {
-            m_eqBands[i] = list[i].toFloat();
+    // Persisted per-band parametric arrays (new format).
+    QVariant freqListVar = settings.value("bandFreqs");
+    QVariant qListVar = settings.value("bandQs");
+    QVariant bypassListVar = settings.value("bandBypass");
+
+    if (freqListVar.isValid()) {
+        // New format: read all per-band arrays.
+        QList<QVariant> freqList = freqListVar.toList();
+        for (int i = 0; i < 10 && i < freqList.size(); ++i) {
+            m_eqBandFreqs[i] = freqList[i].toFloat();
         }
-    } else {
-        auto it = S_EQ_PRESETS.find(m_eqPreset);
-        if (it != S_EQ_PRESETS.end()) {
-            for (int i = 0; i < 10; ++i) {
-                m_eqBands[i] = it.value()[i];
+        // Read gain bands (saved as "bands" list of floats).
+        QVariant bandListVar = settings.value("bands");
+        if (bandListVar.isValid()) {
+            QList<QVariant> gainList = bandListVar.toList();
+            for (int i = 0; i < 10 && i < gainList.size(); ++i) {
+                m_eqBands[i] = gainList[i].toFloat();
             }
         }
+        if (qListVar.isValid()) {
+            QList<QVariant> qList = qListVar.toList();
+            for (int i = 0; i < 10 && i < qList.size(); ++i) {
+                m_eqBandQs[i] = qList[i].toFloat();
+            }
+        }
+        if (bypassListVar.isValid()) {
+            QList<QVariant> bypassList = bypassListVar.toList();
+            for (int i = 0; i < 10 && i < bypassList.size(); ++i) {
+                m_eqBandBypass[i] = bypassList[i].toBool();
+            }
+        }
+    } else {
+        // Migration from old format: bands was a list of gain floats only.
+        // Keep the gains; use default Fc/Q and bypass off.
+        QVariant bandListVar = settings.value("bands");
+        if (bandListVar.isValid()) {
+            QList<QVariant> list = bandListVar.toList();
+            for (int i = 0; i < 10 && i < list.size(); ++i) {
+                m_eqBands[i] = list[i].toFloat();
+            }
+        } else {
+            auto it = S_EQ_PRESETS.find(m_eqPreset);
+            if (it != S_EQ_PRESETS.end()) {
+                for (int i = 0; i < 10; ++i) {
+                    m_eqBands[i] = it.value()[i];
+                }
+            }
+        }
+        // Freqs, Qs, and bypass stay at their defaults (initialized in constructor).
     }
     settings.endGroup();
+
+    // Test hook: dump the loaded per-band params when RHX_EQ_DUMP is set.
+    if (!qEnvironmentVariable("RHX_EQ_DUMP").isEmpty()) {
+        qDebug() << "[AudioEngine][EQ-DUMP] LOADED from config:"
+                 << "enabled=" << m_eqEnabled
+                 << "preamp=" << m_eqPreamp
+                 << "preset=" << m_eqPreset;
+        for (int i = 0; i < 10; ++i) {
+            qDebug() << "[AudioEngine][EQ-DUMP] band" << i
+                     << "freq=" << m_eqBandFreqs[i]
+                     << "gain=" << m_eqBands[i]
+                     << "q=" << m_eqBandQs[i]
+                     << "bypass=" << (m_eqBandBypass[i] ? "true" : "false");
+        }
+    }
 
     emit requestSetEqEnabled(m_eqEnabled);
     emit requestSetEqPreamp(m_eqPreamp);
     emit requestSetEqBands(m_eqBands);
+    // Push per-band parametric params to the worker.
+    for (int i = 0; i < 10; ++i) {
+        emit requestSetEqBandFrequency(i, m_eqBandFreqs[i]);
+        emit requestSetEqBandQ(i, m_eqBandQs[i]);
+        emit requestSetEqBandBypass(i, m_eqBandBypass[i]);
+    }
+
+    // When RHX_EQ_DUMP is set, request a worker-side dump. Queued connections
+    // deliver in FIFO order, so this runs after all param-setting signals above,
+    // proving the per-band params reach the DSP and produce biquad coefficients.
+    if (!qEnvironmentVariable("RHX_EQ_DUMP").isEmpty()) {
+        emit requestDumpEqParams();
+    }
 }
 
 void AudioEngine::saveEqSettings()
 {
     QSettings settings(PathManager::instance()->configFile(), QSettings::IniFormat);
-    settings.beginGroup("Equalizer");
+    // Persist to the selected device's group; fall back to the base [Equalizer]
+    // group when no device is selected (e.g. before first device detection).
+    QString group = QStringLiteral("Equalizer");
+    if (!m_selectedDevice.isEmpty()) {
+        group = QStringLiteral("Equalizer/Devices/") + sanitizeDeviceKey(m_selectedDevice);
+    }
+    settings.beginGroup(group);
     settings.setValue("enabled", m_eqEnabled);
     settings.setValue("preamp", m_eqPreamp);
     settings.setValue("preset", m_eqPreset);
 
-    QList<QVariant> list;
-    list.reserve(10);
+    QList<QVariant> gainList;
+    QList<QVariant> freqList;
+    QList<QVariant> qList;
+    QList<QVariant> bypassList;
+    gainList.reserve(10);
+    freqList.reserve(10);
+    qList.reserve(10);
+    bypassList.reserve(10);
     for (int i = 0; i < 10; ++i) {
-        list.append(m_eqBands[i]);
+        gainList.append(m_eqBands[i]);
+        freqList.append(m_eqBandFreqs[i]);
+        qList.append(m_eqBandQs[i]);
+        bypassList.append(m_eqBandBypass[i]);
     }
-    settings.setValue("bands", list);
+    settings.setValue("bands", gainList);
+    settings.setValue("bandFreqs", freqList);
+    settings.setValue("bandQs", qList);
+    settings.setValue("bandBypass", bypassList);
     settings.endGroup();
+    // Force flush so persistence is observable immediately (e.g. on app exit).
+    settings.sync();
+}
+
+// ============================================================================
+// Output Device Management (Per-Device EQ Config, Selection & Unplug Fallback)
+// ============================================================================
+
+QString AudioEngine::sanitizeDeviceKey(const QString &name)
+{
+    QString key = name.trimmed();
+    QStringList parts;
+    QString current;
+    for (const QChar &ch : key) {
+        if (ch.isLetterOrNumber()) {
+            current.append(ch);
+        } else {
+            if (!current.isEmpty()) {
+                parts.append(current);
+                current.clear();
+            }
+        }
+    }
+    if (!current.isEmpty()) {
+        parts.append(current);
+    }
+    QString result = parts.join(QStringLiteral("_"));
+    if (result.isEmpty()) {
+        result = QStringLiteral("device");
+    }
+    return result;
+}
+
+void AudioEngine::selectOutputDevice(const QString &deviceName)
+{
+    if (m_selectedDevice == deviceName) {
+        return;
+    }
+    m_selectedDevice = deviceName;
+    m_deviceFallbackActive = false;
+    emit selectedDeviceChanged(m_selectedDevice);
+    emit deviceFallbackActiveChanged(false);
+    // Load and apply this device's stored EQ config (or base defaults for a new
+    // device) to the live chain.
+    loadEqSettings();
+}
+
+void AudioEngine::onDeviceListChanged(const QStringList &names, const QStringList &keys)
+{
+    m_outputDevices = names;
+    m_deviceKeys = keys;
+    emit outputDevicesChanged();
+
+    // If no device is selected yet, anchor to the system default device.
+    if (m_selectedDevice.isEmpty() && !m_defaultDeviceName.isEmpty()
+        && m_outputDevices.contains(m_defaultDeviceName)) {
+        m_selectedDevice = m_defaultDeviceName;
+        emit selectedDeviceChanged(m_selectedDevice);
+        loadEqSettings();
+        return;
+    }
+
+    // Unplug fallback: the currently selected device is no longer present.
+    if (!m_selectedDevice.isEmpty() && !m_outputDevices.contains(m_selectedDevice)) {
+        performDeviceFallback();
+    }
+}
+
+void AudioEngine::checkDeviceRemoval()
+{
+    // Re-enumerate via the worker; onDeviceListChanged performs the removal check.
+    if (m_selectedDevice.isEmpty()) {
+        return;
+    }
+    emit requestEnumerateDevices();
+}
+
+void AudioEngine::performDeviceFallback()
+{
+    // (a) Pause playback automatically.
+    pause();
+
+    // (b) Fall back to the system default device (BASS already outputs to the
+    // system default via BASS_Init(-1), so no BASS reinit is required).
+    QString fallbackDevice = m_defaultDeviceName;
+    if (fallbackDevice.isEmpty() && !m_outputDevices.isEmpty()) {
+        fallbackDevice = m_outputDevices.first();
+    }
+
+    // (c) Show the fallback state.
+    m_deviceFallbackActive = true;
+    emit deviceFallbackActiveChanged(true);
+
+    if (!fallbackDevice.isEmpty() && fallbackDevice != m_selectedDevice) {
+        m_selectedDevice = fallbackDevice;
+        emit selectedDeviceChanged(m_selectedDevice);
+        // Apply the default device's stored config.
+        loadEqSettings();
+    }
+}
+
+bool AudioEngine::nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result)
+{
+    Q_UNUSED(result);
+#if defined(_WIN32)
+    if (eventType == "windows_message") {
+        MSG *msg = static_cast<MSG*>(message);
+        if (msg && msg->message == WM_DEVICECHANGE) {
+            // A device was added or removed; re-check the selected device.
+            checkDeviceRemoval();
+        }
+    }
+#else
+    Q_UNUSED(eventType);
+    Q_UNUSED(message);
+#endif
+    return false;
+}
+
+// ============================================================================
+// EQ APO Configuration Import / Export
+// ============================================================================
+
+QString AudioEngine::formatEqValue(float value, int decimals)
+{
+    return QString::number(value, 'f', decimals);
+}
+
+QString AudioEngine::generateEqApoConfig() const
+{
+    QString content;
+    content += QStringLiteral("# 0rhxPlayer EQ Configuration (Equalizer APO format)\n");
+    content += QStringLiteral("Device: all\n");
+    content += QStringLiteral("\n");
+    for (int i = 0; i < 10; ++i) {
+        bool on = !m_eqBandBypass[i];
+        content += QStringLiteral("Filter %1: %2 PK Fc %3 Hz Gain %4 dB Q %5\n")
+            .arg(i + 1)
+            .arg(on ? QStringLiteral("ON") : QStringLiteral("OFF"))
+            .arg(formatEqValue(m_eqBandFreqs[i], 2))
+            .arg(formatEqValue(m_eqBands[i], 1))
+            .arg(formatEqValue(m_eqBandQs[i], 2));
+    }
+    content += QStringLiteral("\n");
+    content += QStringLiteral("Preamp: %1 dB\n").arg(formatEqValue(m_eqPreamp, 1));
+    return content;
+}
+
+bool AudioEngine::parseApoPreampLine(const QString &line, float &preamp, QString &error)
+{
+    QRegularExpression re(QStringLiteral(
+        "^Preamp\\s*:\\s*(-?\\d+(?:\\.\\d+)?)\\s+dB$"));
+    QRegularExpressionMatch m = re.match(line);
+    if (!m.hasMatch()) {
+        error = QStringLiteral("malformed Preamp line");
+        return false;
+    }
+    preamp = m.captured(1).toFloat();
+    if (preamp < -12.0f || preamp > 12.0f) {
+        error = QStringLiteral("preamp %1 dB out of range (-12 to +12)").arg(preamp);
+        return false;
+    }
+    return true;
+}
+
+bool AudioEngine::parseApoFilterLine(const QString &line, int &filterIndex1Based, bool &on,
+                                     QString &filterType, float &freq, float &gain, float &q,
+                                     QString &error)
+{
+    // Format: Filter <n>: ON/OFF PK|Modal|PEQ Fc <freq> Hz Gain <gain> dB Q <q>
+    // The filter number <n> is optional per APO spec.
+    QRegularExpression re(QStringLiteral(
+        "^Filter\\s*(\\d+)?\\s*:\\s*(ON|OFF)\\s+(PK|Modal|PEQ)\\s+"
+        "Fc\\s+(\\d+(?:\\.\\d+)?)\\s+Hz\\s+Gain\\s+(-?\\d+(?:\\.\\d+)?)\\s+dB\\s+"
+        "Q\\s+(\\d+(?:\\.\\d+)?)$"));
+    QRegularExpressionMatch m = re.match(line);
+    if (!m.hasMatch()) {
+        error = QStringLiteral("malformed Filter line");
+        return false;
+    }
+
+    if (m.captured(1).isEmpty()) {
+        filterIndex1Based = 0; // no explicit number; caller assigns sequentially
+    } else {
+        filterIndex1Based = m.captured(1).toInt();
+    }
+
+    on = (m.captured(2) == QStringLiteral("ON"));
+    filterType = m.captured(3);
+    freq = m.captured(4).toFloat();
+    gain = m.captured(5).toFloat();
+    q = m.captured(6).toFloat();
+
+    if (freq < 20.0f || freq > 20000.0f) {
+        error = QStringLiteral("frequency %1 Hz out of range (20-20000)").arg(freq);
+        return false;
+    }
+    if (gain < -12.0f || gain > 12.0f) {
+        error = QStringLiteral("gain %1 dB out of range (-12 to +12)").arg(gain);
+        return false;
+    }
+    if (q < 0.1f || q > 10.0f) {
+        error = QStringLiteral("Q %1 out of range (0.1-10)").arg(q);
+        return false;
+    }
+    return true;
+}
+
+bool AudioEngine::parseEqApoConfig(const QString &content, bool &enabled, float &preamp,
+                                   QList<float> &bandFreqs, QList<float> &bandQs,
+                                   QList<float> &bandGains, QList<bool> &bandBypass,
+                                   QString &error)
+{
+    bandFreqs.clear();
+    bandQs.clear();
+    bandGains.clear();
+    bandBypass.clear();
+    for (int i = 0; i < 10; ++i) {
+        bandFreqs.append(0.0f);
+        bandQs.append(0.0f);
+        bandGains.append(0.0f);
+        bandBypass.append(false);
+    }
+    preamp = 0.0f;
+    enabled = false;
+    bool hasPreamp = false;
+    int filterCount = 0;
+    int sequentialIndex = 0;
+
+    QStringList lines = content.split(QLatin1Char('\n'));
+    for (int i = 0; i < lines.size(); ++i) {
+        QString line = lines[i].trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) {
+            continue;
+        }
+        // Device section header: accepted, pattern ignored (applies to current device).
+        if (line.startsWith(QStringLiteral("Device:"))) {
+            continue;
+        }
+        // Preamp line
+        if (line.startsWith(QStringLiteral("Preamp:"))) {
+            if (!parseApoPreampLine(line, preamp, error)) {
+                error = QStringLiteral("Line %1: %2").arg(i + 1).arg(error);
+                return false;
+            }
+            hasPreamp = true;
+            continue;
+        }
+        // Filter line
+        if (line.startsWith(QStringLiteral("Filter"))) {
+            int filterIndex1Based = 0;
+            bool on = false;
+            QString filterType;
+            float freq = 0.0f, gain = 0.0f, q = 0.0f;
+            if (!parseApoFilterLine(line, filterIndex1Based, on, filterType, freq, gain, q, error)) {
+                error = QStringLiteral("Line %1: %2").arg(i + 1).arg(error);
+                return false;
+            }
+            int bandIndex;
+            if (filterIndex1Based > 0) {
+                bandIndex = filterIndex1Based - 1;
+            } else {
+                bandIndex = sequentialIndex;
+                sequentialIndex++;
+            }
+            if (bandIndex < 0 || bandIndex >= 10) {
+                error = QStringLiteral("Line %1: filter index out of range (1-10)").arg(i + 1);
+                return false;
+            }
+            bandFreqs[bandIndex] = freq;
+            bandQs[bandIndex] = q;
+            bandGains[bandIndex] = gain;
+            bandBypass[bandIndex] = !on;
+            if (on) enabled = true;
+            filterCount++;
+            continue;
+        }
+        // Unknown command: reject with error (no silent garbage application)
+        error = QStringLiteral("Line %1: unrecognized command '%2'").arg(i + 1).arg(line);
+        return false;
+    }
+
+    if (filterCount == 0 && !hasPreamp) {
+        error = QStringLiteral("No EQ configuration found in file");
+        return false;
+    }
+    // A non-zero preamp also implies the EQ should be active.
+    if (std::abs(preamp) > 0.01f) enabled = true;
+
+    return true;
+}
+
+bool AudioEngine::exportEqToFile(const QString &filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        m_eqLastImportError = QStringLiteral("Cannot write to file");
+        emit eqLastImportErrorChanged();
+        return false;
+    }
+    QTextStream out(&file);
+    out << generateEqApoConfig();
+    file.close();
+    return true;
+}
+
+bool AudioEngine::importEqFromFile(const QString &filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        m_eqLastImportError = QStringLiteral("Cannot read file");
+        emit eqLastImportErrorChanged();
+        return false;
+    }
+    QTextStream in(&file);
+    QString content = in.readAll();
+    file.close();
+
+    bool enabled = false;
+    float preamp = 0.0f;
+    QList<float> bandFreqs, bandQs, bandGains;
+    QList<bool> bandBypass;
+    QString error;
+
+    if (!parseEqApoConfig(content, enabled, preamp, bandFreqs, bandQs, bandGains, bandBypass, error)) {
+        m_eqLastImportError = error;
+        emit eqLastImportErrorChanged();
+        return false;
+    }
+
+    // Apply parsed parameters using the T4 setters (each clamps to valid ranges).
+    setEqEnabled(enabled);
+    setEqPreamp(preamp);
+    for (int i = 0; i < 10; ++i) {
+        setEqBandFrequency(i, bandFreqs[i]);
+        setEqBandQ(i, bandQs[i]);
+        setEqBand(i, bandGains[i]);
+        setEqBandBypass(i, bandBypass[i]);
+    }
+
+    // Imported configuration is a custom preset.
+    if (m_eqPreset != QStringLiteral("Custom")) {
+        m_eqPreset = QStringLiteral("Custom");
+        emit eqPresetChanged(m_eqPreset);
+    }
+
+    m_eqLastImportError.clear();
+    emit eqLastImportErrorChanged();
+    return true;
 }
 

@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QList>
 #include <QTimer>
 #include <cstdint>
@@ -63,6 +64,19 @@ struct EqFilterState {
     }
 };
 
+// Per-band parametric EQ parameters.
+// Frequency: center frequency in Hz (20 - 20000).
+// Gain: peaking gain in dB (-12 - +12).
+// Q: quality factor (0.1 - 10).
+// Bypass: when true the band's biquad is set to neutral (pass-through)
+// and remains in the filter chain.
+struct EqBandParams {
+    float frequency = 31.25f;
+    float gain = 0.0f;
+    float q = 1.414f;
+    bool bypass = false;
+};
+
 class AudioEngineWorker : public QObject
 {
     Q_OBJECT
@@ -88,6 +102,17 @@ public slots:
     void setEqPreamp(float preampDb);
     void setEqBands(const QList<float> &bands);
     void setEqBand(int index, float gainDb);
+    void setEqBandFrequency(int index, float frequency);
+    void setEqBandQ(int index, float q);
+    void setEqBandBypass(int index, bool bypass);
+    void setEqBandParams(int index, const EqBandParams &params);
+
+    // Output device enumeration: re-lists active BASS output devices and emits
+    // deviceListChanged. Called on init and whenever the device set may change.
+    void enumerateDevices();
+
+    // Test hook: dump the live per-band params and computed coefficients to qDebug.
+    void dumpEqParams();
 
     // Window active throttle slot
     void setWindowActive(bool active);
@@ -97,6 +122,7 @@ signals:
     void positionUpdated(qint64 positionMs);
     void durationUpdated(qint64 durationMs);
     void deviceDetected(const QString &deviceName);
+    void deviceListChanged(const QStringList &deviceNames, const QStringList &deviceKeys);
     void exclusiveStatusChanged(bool isExclusive);
     void errorOccurred(const QString &message);
     void initialized(bool success);
@@ -137,7 +163,7 @@ private:
     bool m_eqEnabled = false;
     float m_eqPreampDb = 0.0f;
     float m_eqPreampLinear = 1.0f;
-    float m_eqBands[10] = {0.0f};
+    EqBandParams m_eqBandParams[10];
     EqFilterCoeffs m_eqCoeffs[10];
     EqFilterState m_filterState[10];
     HDSP m_eqDsp = 0;

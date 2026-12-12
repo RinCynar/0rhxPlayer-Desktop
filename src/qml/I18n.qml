@@ -108,7 +108,22 @@ QtObject {
             "discoverMusic": "发现好音乐",
             "scannedFolders": "曲库扫描目录",
             "addMusicFolder": "添加音乐文件夹",
-            "emptyFoldersHint": "暂未添加曲库目录，点击上方按钮扫描本地音乐文件夹"
+            "emptyFoldersHint": "暂未添加曲库目录，点击上方按钮扫描本地音乐文件夹",
+            "eqSubtitle": "10 频段参量均衡器，双二阶滤波与增益控制",
+            "eqBand": "频段",
+            "eqBandFrequency": "频率",
+            "eqBandQ": "Q",
+            "eqBandBypass": "旁路",
+            "eqExpand": "展开",
+            "eqCollapse": "收起",
+            "eqImport": "导入",
+            "eqExport": "导出",
+            "eqImportError": "配置文件格式无效，导入已取消",
+            "eqExportSuccess": "配置已导出",
+            "eqImportSuccess": "配置已导入",
+            "eqDevice": "输出设备",
+            "eqDeviceDefault": "默认",
+            "eqDeviceFallback": "输出设备已断开，已切换至默认设备"
         },
         "en": {
             "appName": "0rhxPlayer",
@@ -210,7 +225,22 @@ QtObject {
             "discoverMusic": "Discover Music",
             "scannedFolders": "Scanned Folders",
             "addMusicFolder": "Add Music Folder",
-            "emptyFoldersHint": "No folders added. Click above to scan local music directories."
+            "emptyFoldersHint": "No folders added. Click above to scan local music directories.",
+            "eqSubtitle": "10-Band Parametric Equalizer with Biquad Filters and Gain Control",
+            "eqBand": "Band",
+            "eqBandFrequency": "Frequency",
+            "eqBandQ": "Q",
+            "eqBandBypass": "Bypass",
+            "eqExpand": "Expand",
+            "eqCollapse": "Collapse",
+            "eqImport": "Import",
+            "eqExport": "Export",
+            "eqImportError": "Invalid configuration file. Import cancelled.",
+            "eqExportSuccess": "Configuration exported",
+            "eqImportSuccess": "Configuration imported",
+            "eqDevice": "Output Device",
+            "eqDeviceDefault": "Default",
+            "eqDeviceFallback": "Output device disconnected. Switched to the default device."
         },
         "ja": {
             "appName": "0rhxPlayer",
@@ -312,7 +342,22 @@ QtObject {
             "discoverMusic": "音楽を見つける",
             "scannedFolders": "スキャンフォルダ一覧",
             "addMusicFolder": "音楽フォルダを追加",
-            "emptyFoldersHint": "フォルダが登録されていません。上からフォルダを追加してください。"
+            "emptyFoldersHint": "フォルダが登録されていません。上からフォルダを追加してください。",
+            "eqSubtitle": "10 バンドのパラメトリックイコライザー、バイクォードフィルターとゲイン制御",
+            "eqBand": "バンド",
+            "eqBandFrequency": "周波数",
+            "eqBandQ": "Q",
+            "eqBandBypass": "バイパス",
+            "eqExpand": "展開",
+            "eqCollapse": "折りたたむ",
+            "eqImport": "インポート",
+            "eqExport": "エクスポート",
+            "eqImportError": "設定ファイルの形式が無効です。インポートをキャンセルしました。",
+            "eqExportSuccess": "設定をエクスポートしました",
+            "eqImportSuccess": "設定をインポートしました",
+            "eqDevice": "出力デバイス",
+            "eqDeviceDefault": "デフォルト",
+            "eqDeviceFallback": "出力デバイスが切断されました。デフォルトデバイスに切り替えました。"
         }
     }
 

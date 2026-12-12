@@ -2121,10 +2121,36 @@ Item {
                             color: Theme.textMuted
                         }
                         Item { Layout.fillWidth: true }
-                        M3Button {
-                            text: I18n.t("thirdPartyNoticesLabel")
-                            variant: "outlined"
-                            onClicked: thirdPartyDialogRoot.open()
+                        Rectangle {
+                            implicitHeight: 36
+                            implicitWidth: thirdPartyNoticesButtonText.implicitWidth + 24
+                            radius: 10
+                            color: thirdPartyNoticesButtonMouse.pressed ? Qt.darker(Theme.primary, 1.1) : (thirdPartyNoticesButtonMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                            scale: thirdPartyNoticesButtonMouse.pressed ? 0.92 : 1.0
+
+                            Behavior on scale {
+                                NumberAnimation { duration: 100 }
+                            }
+                            Behavior on color {
+                                ColorAnimation { duration: 120 }
+                            }
+
+                            Text {
+                                id: thirdPartyNoticesButtonText
+                                anchors.centerIn: parent
+                                text: I18n.t("thirdPartyNoticesLabel")
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: Theme.colorOnPrimary
+                            }
+
+                            MouseArea {
+                                id: thirdPartyNoticesButtonMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: thirdPartyDialogRoot.open()
+                            }
                         }
                     }
                 }

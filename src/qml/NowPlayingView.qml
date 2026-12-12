@@ -753,6 +753,7 @@ Item {
                                 width: textWrapper.width
                                 visible: ConfigManager.showRomaji && Boolean(model.romaji && model.romaji.length > 0)
                                 spacing: 6
+                                property var romajiWords: (typeof model.romaji !== "undefined" && model.romaji !== null && model.romaji.length > 0) ? ("" + model.romaji).split(/\s+/).filter(function(w) { return w.length > 0; }) : []
                                 transform: Translate {
                                     x: lineDelegate.alignSetting === "left" ? 0
                                         : Math.max(0, (lineDelegate.alignSetting === "center" ? (textWrapper.width - romajiFlow.implicitWidth) / 2
@@ -760,7 +761,7 @@ Item {
                                 }
 
                                 Repeater {
-                                    model: (typeof model.romaji !== "undefined" && model.romaji !== null && model.romaji.length > 0) ? ("" + model.romaji).split(/\s+/).filter(function(w) { return w.length > 0; }) : []
+                                    model: romajiFlow.romajiWords
                                     Text {
                                         text: modelData
                                         font.pixelSize: Math.max(12, Math.round(root.effectiveLyricsFontSize * 0.58))

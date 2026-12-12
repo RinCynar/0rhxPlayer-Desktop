@@ -3,13 +3,15 @@
 #include <QObject>
 #include <QThread>
 #include <QString>
+#include <QStringList>
+#include <QAbstractNativeEventFilter>
 
 #include "../model/LyricModel.h"
 #include "../model/TrackModel.h"
 
 class AudioEngineWorker;
 
-class AudioEngine : public QObject
+class AudioEngine : public QObject, public QAbstractNativeEventFilter
 {
     Q_OBJECT
     Q_PROPERTY(PlaybackState playbackState READ playbackState NOTIFY playbackStateChanged)
@@ -42,9 +44,16 @@ class AudioEngine : public QObject
     Q_PROPERTY(bool eqEnabled READ eqEnabled WRITE setEqEnabled NOTIFY eqEnabledChanged)
     Q_PROPERTY(float eqPreamp READ eqPreamp WRITE setEqPreamp NOTIFY eqPreampChanged)
     Q_PROPERTY(QList<float> eqBands READ eqBands NOTIFY eqBandsChanged)
+    Q_PROPERTY(QList<float> eqBandFreqs READ eqBandFreqs NOTIFY eqBandParamsChanged)
+    Q_PROPERTY(QList<float> eqBandQs READ eqBandQs NOTIFY eqBandParamsChanged)
+    Q_PROPERTY(QList<bool> eqBandBypass READ eqBandBypass NOTIFY eqBandParamsChanged)
     Q_PROPERTY(QString eqPreset READ eqPreset WRITE applyEqPreset NOTIFY eqPresetChanged)
     Q_PROPERTY(QStringList eqPresetNames READ eqPresetNames CONSTANT)
+    Q_PROPERTY(QString eqLastImportError READ eqLastImportError NOTIFY eqLastImportErrorChanged)
     Q_PROPERTY(bool windowActive READ windowActive WRITE setWindowActive NOTIFY windowActiveChanged)
+    Q_PROPERTY(QStringList outputDevices READ outputDevices NOTIFY outputDevicesChanged)
+    Q_PROPERTY(QString selectedDevice READ selectedDevice WRITE selectOutputDevice NOTIFY selectedDeviceChanged)
+    Q_PROPERTY(bool deviceFallbackActive READ deviceFallbackActive NOTIFY deviceFallbackActiveChanged)
 
 public:
     enum class PlaybackState {
@@ -99,9 +108,16 @@ public:
     bool eqEnabled() const { return m_eqEnabled; }
     float eqPreamp() const { return m_eqPreamp; }
     QList<float> eqBands() const { return m_eqBands; }
+    QList<float> eqBandFreqs() const { return m_eqBandFreqs; }
+    QList<float> eqBandQs() const { return m_eqBandQs; }
+    QList<bool> eqBandBypass() const { return m_eqBandBypass; }
     QString eqPreset() const { return m_eqPreset; }
     QStringList eqPresetNames() const;
     bool windowActive() const { return m_windowActive; }
+
+    QStringList outputDevices() const { return m_outputDevices; }
+    QString selectedDevice() const { return m_selectedDevice; }
+    bool deviceFallbackActive() const { return m_deviceFallbackActive; }
 
 public slots:
     void setWindowActive(bool active);
@@ -129,8 +145,24 @@ public slots:
     void setEqEnabled(bool enabled);
     void setEqPreamp(float preampDb);
     void setEqBand(int index, float gainDb);
+    void setEqBandFrequency(int index, float frequency);
+    void setEqBandQ(int index, float q);
+    void setEqBandBypass(int index, bool bypass);
     void applyEqPreset(const QString &presetName);
     void resetEq();
+    void dumpEqParams();
+    Q_INVOKABLE bool exportEqToFile(const QString &filePath);
+    Q_INVOKABLE bool importEqFromFile(const QString &filePath);
+    QString eqLastImportError() const { return m_eqLastImportError; }
+
+    // Output device selection: loads the stored EQ config for the chosen device
+    // (or defaults for a new device) and applies it to the live chain.
+    Q_INVOKABLE void selectOutputDevice(const QString &deviceName);
+
+    // Re-check whether the selected output device is still present. Triggered by
+    // the WM_DEVICECHANGE native event filter; also serves as the test hook for
+    // simulating a device-removal event through the real detection handler.
+    void checkDeviceRemoval();
 
 signals:
     void playbackStateChanged(AudioEngine::PlaybackState state);
@@ -150,8 +182,13 @@ signals:
     void eqEnabledChanged(bool enabled);
     void eqPreampChanged(float preampDb);
     void eqBandsChanged();
+    void eqBandParamsChanged();
     void eqPresetChanged(const QString &preset);
+    void eqLastImportErrorChanged();
     void windowActiveChanged();
+    void outputDevicesChanged();
+    void selectedDeviceChanged(const QString &deviceName);
+    void deviceFallbackActiveChanged(bool active);
 
     // Internal signals dispatching to worker thread
     void requestPlay(const QString &filePath);
@@ -167,7 +204,12 @@ signals:
     void requestSetEqPreamp(float preampDb);
     void requestSetEqBands(const QList<float> &bands);
     void requestSetEqBand(int index, float gainDb);
+    void requestSetEqBandFrequency(int index, float frequency);
+    void requestSetEqBandQ(int index, float q);
+    void requestSetEqBandBypass(int index, bool bypass);
+    void requestDumpEqParams();
     void requestSetWindowActive(bool active);
+    void requestEnumerateDevices();
 
 private:
     explicit AudioEngine(QObject *parent = nullptr);
@@ -212,14 +254,42 @@ private:
     bool m_eqEnabled = false;
     float m_eqPreamp = 0.0f;
     QList<float> m_eqBands;
+    QList<float> m_eqBandFreqs;
+    QList<float> m_eqBandQs;
+    QList<bool> m_eqBandBypass;
     QString m_eqPreset = QStringLiteral("Flat");
+    QString m_eqLastImportError;
 
     bool m_windowActive = true;
     qint64 m_lastLyricUpdatePos = -1;
     bool m_isPrewarmed = false;
     bool m_engineInitialized = false;
 
+    QStringList m_outputDevices;
+    QStringList m_deviceKeys;
+    QString m_selectedDevice;
+    QString m_defaultDeviceName;
+    bool m_deviceFallbackActive = false;
+
     void loadEqSettings();
     void saveEqSettings();
     void updateSubQueueModels();
+
+    // Output device management
+    void onDeviceListChanged(const QStringList &names, const QStringList &keys);
+    void performDeviceFallback();
+    static QString sanitizeDeviceKey(const QString &name);
+    bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override;
+
+    // EQ APO config import/export helpers
+    QString generateEqApoConfig() const;
+    bool parseEqApoConfig(const QString &content, bool &enabled, float &preamp,
+                          QList<float> &bandFreqs, QList<float> &bandQs,
+                          QList<float> &bandGains, QList<bool> &bandBypass,
+                          QString &error);
+    static bool parseApoFilterLine(const QString &line, int &filterIndex, bool &on,
+                                   QString &filterType, float &freq, float &gain, float &q,
+                                   QString &error);
+    static bool parseApoPreampLine(const QString &line, float &preamp, QString &error);
+    static QString formatEqValue(float value, int decimals);
 };

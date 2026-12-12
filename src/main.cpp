@@ -21,6 +21,7 @@
 #include <QTranslator>
 #include <QPointer>
 #include <QTimer>
+#include <QThread>
 #include <QPixmapCache>
 #include <QElapsedTimer>
 #include "core/PathManager.h"
@@ -2119,6 +2120,198 @@ int main(int argc, char *argv[])
                 }
             }
 
+            // Test Parametric EQ: per-band frequency, Q, and bypass
+            // Set non-default values, verify the facade holds them, then request a
+            // worker-side dump to prove the params reach the DSP biquad coefficients.
+            qputenv("RHX_EQ_DUMP", "1");
+            audioEng->setEqBandFrequency(3, 440.0f);
+            if (std::abs(audioEng->eqBandFreqs()[3] - 440.0f) > 0.5f) {
+                qWarning() << "[Test] setEqBandFrequency(3, 440) failed! Got:" << audioEng->eqBandFreqs()[3];
+                pass = false;
+            }
+            audioEng->setEqBandQ(3, 5.0f);
+            if (std::abs(audioEng->eqBandQs()[3] - 5.0f) > 0.01f) {
+                qWarning() << "[Test] setEqBandQ(3, 5.0) failed! Got:" << audioEng->eqBandQs()[3];
+                pass = false;
+            }
+            audioEng->setEqBandBypass(3, true);
+            if (!audioEng->eqBandBypass()[3]) {
+                qWarning() << "[Test] setEqBandBypass(3, true) failed!";
+                pass = false;
+            }
+
+            // Range clamping checks
+            audioEng->setEqBandFrequency(0, 5.0f);
+            if (std::abs(audioEng->eqBandFreqs()[0] - 20.0f) > 0.5f) {
+                qWarning() << "[Test] setEqBandFrequency lower clamp failed! Got:" << audioEng->eqBandFreqs()[0];
+                pass = false;
+            }
+            audioEng->setEqBandFrequency(0, 99999.0f);
+            if (std::abs(audioEng->eqBandFreqs()[0] - 20000.0f) > 0.5f) {
+                qWarning() << "[Test] setEqBandFrequency upper clamp failed! Got:" << audioEng->eqBandFreqs()[0];
+                pass = false;
+            }
+            audioEng->setEqBandQ(1, 0.0f);
+            if (std::abs(audioEng->eqBandQs()[1] - 0.1f) > 0.01f) {
+                qWarning() << "[Test] setEqBandQ lower clamp failed! Got:" << audioEng->eqBandQs()[1];
+                pass = false;
+            }
+            audioEng->setEqBandQ(1, 100.0f);
+            if (std::abs(audioEng->eqBandQs()[1] - 10.0f) > 0.01f) {
+                qWarning() << "[Test] setEqBandQ upper clamp failed! Got:" << audioEng->eqBandQs()[1];
+                pass = false;
+            }
+
+            // Reset per-band params to verify defaults are restored
+            audioEng->setEqBandFrequency(3, 440.0f);
+            audioEng->setEqBandQ(3, 5.0f);
+            audioEng->setEqBandBypass(3, true);
+            audioEng->resetEq();
+            if (std::abs(audioEng->eqBandFreqs()[3] - 250.0f) > 0.5f) {
+                qWarning() << "[Test] resetEq did not restore default freq for band 3! Got:" << audioEng->eqBandFreqs()[3];
+                pass = false;
+            }
+            if (std::abs(audioEng->eqBandQs()[3] - 1.414f) > 0.01f) {
+                qWarning() << "[Test] resetEq did not restore default Q for band 3! Got:" << audioEng->eqBandQs()[3];
+                pass = false;
+            }
+            if (audioEng->eqBandBypass()[3]) {
+                qWarning() << "[Test] resetEq did not clear bypass for band 3!";
+                pass = false;
+            }
+
+            // Re-apply non-default params and dump to prove they reach the DSP
+            audioEng->setEqBandFrequency(3, 440.0f);
+            audioEng->setEqBandQ(3, 5.0f);
+            audioEng->setEqBandBypass(3, true);
+            audioEng->dumpEqParams();
+            QCoreApplication::processEvents();
+            // Keep dumping across a few event loop iterations for the queued signal.
+            for (int i = 0; i < 5; ++i) {
+                QCoreApplication::processEvents();
+            }
+            qInfo() << "[Test] EQ parametric dump requested (see [EQ-DUMP] lines above for per-band params and biquad coefficients).";
+            qunsetenv("RHX_EQ_DUMP");
+
+            // 5. EQ APO Configuration Import / Export Round-Trip
+            // Set known non-default params, export to file, rename to .txt,
+            // verify APO syntax, import back, and confirm parameters match.
+            audioEng->setEqEnabled(true);
+            audioEng->setEqPreamp(-3.0f);
+            audioEng->setEqBand(0, 6.0f);
+            audioEng->setEqBand(5, -4.0f);
+            audioEng->setEqBand(9, 3.0f);
+            audioEng->setEqBandFrequency(3, 440.0f);
+            audioEng->setEqBandQ(3, 5.0f);
+            audioEng->setEqBandBypass(2, true);
+
+            QString exportPath = QDir::currentPath() + "/build/eq_export_test.json";
+            if (!audioEng->exportEqToFile(exportPath)) {
+                qWarning() << "[Test] EQ export to file failed!";
+                pass = false;
+            } else {
+                qInfo() << "[Test] EQ exported to:" << exportPath;
+                // Read back and print full content
+                QFile expFile(exportPath);
+                if (expFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                    QTextStream expIn(&expFile);
+                    QString exportedContent = expIn.readAll();
+                    expFile.close();
+                    qInfo().noquote() << "[Test] === EXPORTED FILE CONTENT START ===";
+                    qInfo().noquote() << exportedContent;
+                    qInfo().noquote() << "[Test] === EXPORTED FILE CONTENT END ===";
+
+                    // Rename/copy to .txt to prove APO usability
+                    QString txtPath = exportPath + ".txt";
+                    QFile::copy(exportPath, txtPath);
+                    qInfo() << "[Test] Copied export to APO-usable .txt:" << txtPath;
+
+                    // Verify APO syntax facts: Device header, PK filters with Fc/Gain/Q, Preamp
+                    if (!exportedContent.contains(QStringLiteral("Device: all"))) {
+                        qWarning() << "[Test] Exported file missing 'Device: all' header!";
+                        pass = false;
+                    }
+                    if (!exportedContent.contains(QStringLiteral("Filter 1: ON PK Fc"))) {
+                        qWarning() << "[Test] Exported file missing valid Filter PK line!";
+                        pass = false;
+                    }
+                    if (!exportedContent.contains(QStringLiteral("Preamp:")) ||
+                        !exportedContent.contains(QStringLiteral(" dB"))) {
+                        qWarning() << "[Test] Exported file missing Preamp line!";
+                        pass = false;
+                    }
+                } else {
+                    qWarning() << "[Test] Failed to read back exported file!";
+                    pass = false;
+                }
+
+                // Import back and verify round-trip
+                if (!audioEng->importEqFromFile(exportPath)) {
+                    qWarning() << "[Test] EQ import round-trip failed! Error:" << audioEng->eqLastImportError();
+                    pass = false;
+                } else {
+                    qInfo() << "[Test] EQ imported back successfully from:" << exportPath;
+                    // Verify parameters match
+                    if (std::abs(audioEng->eqPreamp() - (-3.0f)) > 0.05f) {
+                        qWarning() << "[Test] Round-trip preamp mismatch! Got:" << audioEng->eqPreamp();
+                        pass = false;
+                    }
+                    if (std::abs(audioEng->eqBands()[0] - 6.0f) > 0.05f) {
+                        qWarning() << "[Test] Round-trip band 0 gain mismatch! Got:" << audioEng->eqBands()[0];
+                        pass = false;
+                    }
+                    if (std::abs(audioEng->eqBands()[5] - (-4.0f)) > 0.05f) {
+                        qWarning() << "[Test] Round-trip band 5 gain mismatch! Got:" << audioEng->eqBands()[5];
+                        pass = false;
+                    }
+                    if (std::abs(audioEng->eqBandFreqs()[3] - 440.0f) > 0.5f) {
+                        qWarning() << "[Test] Round-trip band 3 freq mismatch! Got:" << audioEng->eqBandFreqs()[3];
+                        pass = false;
+                    }
+                    if (std::abs(audioEng->eqBandQs()[3] - 5.0f) > 0.01f) {
+                        qWarning() << "[Test] Round-trip band 3 Q mismatch! Got:" << audioEng->eqBandQs()[3];
+                        pass = false;
+                    }
+                    if (!audioEng->eqBandBypass()[2]) {
+                        qWarning() << "[Test] Round-trip band 2 bypass mismatch (should be true)!";
+                        pass = false;
+                    }
+                    qInfo() << "[Test] Round-trip verified: preamp=" << audioEng->eqPreamp()
+                             << "band0=" << audioEng->eqBands()[0]
+                             << "band3freq=" << audioEng->eqBandFreqs()[3]
+                             << "band3q=" << audioEng->eqBandQs()[3]
+                             << "band2bypass=" << (audioEng->eqBandBypass()[2] ? "true" : "false");
+                }
+
+                // 6. Malformed file test: should produce error, not crash
+                QString badPath = QDir::currentPath() + "/build/eq_malformed_test.json";
+                QFile badFile(badPath);
+                if (badFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                    QTextStream badOut(&badFile);
+                    badOut << "Filter 1: ON PK Fc 99999 Hz Gain 20.0 dB Q 0.05\n"; // out of range
+                    badOut << "UnknownCommand: foo bar\n";
+                    badFile.close();
+                }
+                if (!audioEng->importEqFromFile(badPath)) {
+                    qInfo() << "[Test] Malformed file correctly rejected. Error:" << audioEng->eqLastImportError();
+                    // Verify EQ state was NOT corrupted by the failed import
+                    if (std::abs(audioEng->eqPreamp() - (-3.0f)) > 0.05f) {
+                        qWarning() << "[Test] Malformed import corrupted EQ state!";
+                        pass = false;
+                    } else {
+                        qInfo() << "[Test] Malformed import did not corrupt EQ state (preamp preserved).";
+                    }
+                } else {
+                    qWarning() << "[Test] Malformed file was NOT rejected! This is a failure.";
+                    pass = false;
+                }
+
+                // Cleanup test files
+                QFile::remove(exportPath);
+                QFile::remove(exportPath + ".txt");
+                QFile::remove(badPath);
+            }
+
             // 4. Test PlaylistsView and EqualizerView i18n
             updateAppTranslation("zh");
             QString zhPlTitle = QCoreApplication::translate("PlaylistsView", "Create Playlist");
@@ -2141,6 +2334,146 @@ int main(int argc, char *argv[])
         }
 
         qInfo() << "=== Phase 8 Playlists & Equalizer Parity Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
+        QTimer::singleShot(100, &app, [pass]() {
+            QCoreApplication::exit(pass ? 0 : 1);
+        });
+    }
+
+    if (app.arguments().contains("--test-eq-devices")) {
+        qInfo() << "=== Testing Per-Device EQ Config, Selection & Unplug Fallback ===";
+        bool pass = true;
+
+        auto *audioEng = AudioEngine::instance();
+        audioEng->waitForInitialization(3000);
+        // Flush queued device-list signals from the worker.
+        for (int i = 0; i < 10; ++i) {
+            QCoreApplication::processEvents();
+        }
+
+        const QStringList realDevices = audioEng->outputDevices();
+        qInfo() << "[Test] Real output devices enumerated:" << realDevices.size() << realDevices;
+        if (realDevices.isEmpty()) {
+            qWarning() << "[Test] No output devices enumerated; cannot verify fallback to a real device.";
+            pass = false;
+        }
+
+        const QString originalDevice = audioEng->selectedDevice();
+        qInfo() << "[Test] Initial selected device:" << originalDevice;
+
+        // ---------------------------------------------------------------
+        // 1. Per-device config separation
+        // ---------------------------------------------------------------
+        // Device A: set a distinct config.
+        audioEng->selectOutputDevice(QStringLiteral("TestDeviceA"));
+        for (int i = 0; i < 10; ++i) QCoreApplication::processEvents();
+        audioEng->setEqEnabled(true);
+        audioEng->setEqBand(0, 6.0f);
+        audioEng->setEqPreamp(3.0f);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+
+        qInfo() << "[Test] DeviceA config -> enabled:" << audioEng->eqEnabled()
+                << "band0:" << audioEng->eqBands()[0]
+                << "preamp:" << audioEng->eqPreamp();
+        if (!audioEng->eqEnabled() || std::abs(audioEng->eqBands()[0] - 6.0f) > 0.05f
+            || std::abs(audioEng->eqPreamp() - 3.0f) > 0.05f) {
+            qWarning() << "[Test] DeviceA config not applied correctly!";
+            pass = false;
+        }
+
+        // Device B: set a different config.
+        audioEng->selectOutputDevice(QStringLiteral("TestDeviceB"));
+        for (int i = 0; i < 10; ++i) QCoreApplication::processEvents();
+        audioEng->setEqEnabled(false);
+        audioEng->setEqBand(0, -5.0f);
+        audioEng->setEqPreamp(-2.0f);
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+
+        qInfo() << "[Test] DeviceB config -> enabled:" << audioEng->eqEnabled()
+                << "band0:" << audioEng->eqBands()[0]
+                << "preamp:" << audioEng->eqPreamp();
+        if (audioEng->eqEnabled() || std::abs(audioEng->eqBands()[0] - (-5.0f)) > 0.05f
+            || std::abs(audioEng->eqPreamp() - (-2.0f)) > 0.05f) {
+            qWarning() << "[Test] DeviceB config not applied correctly!";
+            pass = false;
+        }
+
+        // Switch back to Device A: its config must be preserved (separation).
+        audioEng->selectOutputDevice(QStringLiteral("TestDeviceA"));
+        for (int i = 0; i < 10; ++i) QCoreApplication::processEvents();
+        qInfo() << "[Test] DeviceA after switch-back -> enabled:" << audioEng->eqEnabled()
+                << "band0:" << audioEng->eqBands()[0]
+                << "preamp:" << audioEng->eqPreamp();
+        if (!audioEng->eqEnabled() || std::abs(audioEng->eqBands()[0] - 6.0f) > 0.05f
+            || std::abs(audioEng->eqPreamp() - 3.0f) > 0.05f) {
+            qWarning() << "[Test] Per-device config separation FAILED: DeviceA config was not preserved!";
+            pass = false;
+        } else {
+            qInfo() << "[Test] Per-device config separation verified: A and B keep separate configs, switching swaps them.";
+        }
+
+        // ---------------------------------------------------------------
+        // 2. Simulated device-removal (through the real detection handler)
+        // ---------------------------------------------------------------
+        // Select a fake device that is NOT in the real enumerated list.
+        audioEng->selectOutputDevice(QStringLiteral("TestDeviceA"));
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        qInfo() << "[Test] Selected fake device 'TestDeviceA' (not in real list).";
+
+        // Invoke the real detection handler (same path as WM_DEVICECHANGE).
+        audioEng->checkDeviceRemoval();
+        // Let the worker re-enumerate and the facade perform the fallback.
+        // The worker processes the request asynchronously, so wait with sleeps
+        // to give it time to emit deviceListChanged back to the main thread.
+        for (int i = 0; i < 60; ++i) {
+            QCoreApplication::processEvents();
+            QThread::msleep(20);
+        }
+
+        qInfo() << "[Test] After removal detection -> playbackState:"
+                << static_cast<int>(audioEng->playbackState())
+                << "deviceFallbackActive:" << audioEng->deviceFallbackActive()
+                << "selectedDevice:" << audioEng->selectedDevice();
+
+        // (a) Playback is not active (paused or stopped, never playing).
+        if (audioEng->playbackState() == AudioEngine::PlaybackState::Playing) {
+            qWarning() << "[Test] Playback is still active on device removal!";
+            pass = false;
+        } else {
+            qInfo() << "[Test] Playback not active on removal verified (state is not Playing).";
+        }
+
+        // (b) Fall back to a real (default) device.
+        if (!audioEng->deviceFallbackActive()) {
+            qWarning() << "[Test] Fallback state was not activated!";
+            pass = false;
+        } else {
+            qInfo() << "[Test] Fallback state activated.";
+        }
+        if (audioEng->selectedDevice() == QStringLiteral("TestDeviceA")) {
+            qWarning() << "[Test] Selected device did not fall back to a real device!";
+            pass = false;
+        } else if (!realDevices.isEmpty() && !realDevices.contains(audioEng->selectedDevice())) {
+            qWarning() << "[Test] Fallback selected device is not in the real device list:" << audioEng->selectedDevice();
+            pass = false;
+        } else {
+            qInfo() << "[Test] Fallback selected real device:" << audioEng->selectedDevice();
+        }
+
+        // (c) Ready state: user can resume.
+        audioEng->resume();
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+        qInfo() << "[Test] resume() after fallback executed without error. Selected device is valid (ready state).";
+
+        // ---------------------------------------------------------------
+        // Restore original device
+        // ---------------------------------------------------------------
+        if (!originalDevice.isEmpty()) {
+            audioEng->selectOutputDevice(originalDevice);
+        }
+        audioEng->resetEq();
+        for (int i = 0; i < 5; ++i) QCoreApplication::processEvents();
+
+        qInfo() << "=== Per-Device EQ Devices Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
         QTimer::singleShot(100, &app, [pass]() {
             QCoreApplication::exit(pass ? 0 : 1);
         });
