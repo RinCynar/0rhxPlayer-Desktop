@@ -2391,6 +2391,43 @@ Item {
                             }
                         }
 
+                        // EDICT2 word dictionary
+                        ColumnLayout {
+                            spacing: 4
+                            Text {
+                                text: I18n.t("thirdPartyWordDictName")
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: Theme.textPrimary
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyWordDictDetail")
+                                font.pixelSize: 12
+                                color: Theme.textMuted
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                            }
+                            Text {
+                                text: I18n.t("thirdPartyWordDictLicenceLink")
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: wordDictLicenceMouse.containsMouse ? Theme.primary : Theme.textPrimary
+                                Layout.fillWidth: true
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                                MouseArea {
+                                    id: wordDictLicenceMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Qt.openUrlExternally("https://www.edrdg.org/edrdg/licence.html")
+                                }
+                            }
+                        }
+
                         // Google Noto fonts
                         ColumnLayout {
                             spacing: 4

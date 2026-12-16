@@ -48,6 +48,8 @@ set(PROJECT_SOURCES
     src/plugin/PluginScriptSandboxFacade.cpp
     src/romaji/RomajiConverter.h
     src/romaji/RomajiConverter.cpp
+    src/romaji/RomajiAlignmentHelper.h
+    src/romaji/RomajiAlignmentHelper.cpp
     resources.qrc
 )
 
@@ -205,4 +207,28 @@ target_include_directories(test_romaji PRIVATE
 
 target_link_libraries(test_romaji PRIVATE
     Qt6::Core
+)
+
+# Romaji alignment proof harness (P64-T2): measures each romaji word's
+# geometric centering above its source span on the real lyric line.
+add_executable(test_romajialign
+    tests/romaji/test_romajialign.cpp
+    src/romaji/RomajiConverter.h
+    src/romaji/RomajiConverter.cpp
+    src/romaji/RomajiAlignmentHelper.h
+    src/romaji/RomajiAlignmentHelper.cpp
+    resources.qrc
+)
+
+set_target_properties(test_romajialign PROPERTIES
+    AUTOUIC OFF
+)
+
+target_include_directories(test_romajialign PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(test_romajialign PRIVATE
+    Qt6::Core
+    Qt6::Gui
 )

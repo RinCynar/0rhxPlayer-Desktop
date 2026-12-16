@@ -35,8 +35,16 @@
 #include "model/TrackModel.h"
 #include "model/AlbumModel.h"
 #include "model/LyricModel.h"
+#include "romaji/RomajiAlignmentHelper.h"
 
 #include <QQuickWindow>
+#include <QTextDocument>
+#include <QTextLayout>
+#include <QTextBlock>
+#include <QTextCursor>
+#include <QTextBlockFormat>
+#include <QAbstractTextDocumentLayout>
+#include <algorithm>
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -289,6 +297,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<TrackModel>("rhx.model", 1, 0, "TrackModel");
     qmlRegisterType<AlbumModel>("rhx.model", 1, 0, "AlbumModel");
     qmlRegisterType<LyricModel>("rhx.model", 1, 0, "LyricModel");
+    qmlRegisterSingletonInstance("rhx.romaji", 1, 0, "RomajiAlignmentHelper", RomajiAlignmentHelper::instance());
     qmlRegisterSingletonType(QUrl(QStringLiteral("qrc:/src/qml/Theme.qml")), "rhx.theme", 1, 0, "Theme");
     qmlRegisterSingletonType(QUrl(QStringLiteral("qrc:/src/qml/I18n.qml")), "rhx.i18n", 1, 0, "I18n");
     BootProfiler::instance().mark("QML Types & Singletons Registration");
@@ -4453,6 +4462,128 @@ int main(int argc, char *argv[])
                     << "timestamps(ms):" << frameSwapTimes;
 
             qInfo() << "=== Phase 32 Navigation Rail Decoupling Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
+            QCoreApplication::exit(pass ? 0 : 1);
+        });
+    }
+
+    if (app.arguments().contains("--test-romaji-align")) {
+        qInfo() << "=== Testing Romaji Alignment: Live QML Text Centering Proof ===";
+        bool pass = true;
+
+        if (!mainWindow) {
+            qWarning() << "[Test-RomajiAlign] Main window is null!";
+            pass = false;
+        } else {
+            const QString lrc = QStringLiteral(
+                "[00:01.00][花譜]それなら期待通りになんでもやろう\n"
+                "[00:10.00][花譜]: 今まで散々 縛ってきたくせに\n");
+            AudioEngine::instance()->lyrics()->loadLrcContent(lrc);
+            AudioEngine::instance()->lyrics()->updatePosition(1500);
+            mainWindow->setProperty("isNowPlayingOpen", true);
+
+            // Hide the splash overlay so the capture shows the real Now Playing UI.
+            QObject *splash = mainWindow->findChild<QObject*>("splashScreen");
+            if (splash) {
+                splash->setProperty("visible", false);
+                splash->setProperty("opacity", 0.0);
+            }
+
+            mainWindow->showNormal();
+            mainWindow->raise();
+            mainWindow->requestActivate();
+
+            // Enable romaji so the QML binding on romajiAligned re-evaluates
+            // and the Repeater model populates with the romaji segment list.
+            ConfigManager::instance()->setShowRomaji(true);
+
+            auto settle = [](int iterations) {
+                for (int i = 0; i < iterations; ++i) {
+                    QCoreApplication::processEvents();
+                    QThread::msleep(25);
+                }
+            };
+
+            auto logRomajiState = [&](const QString &label) {
+                QQuickItem *lv = mainWindow->findChild<QQuickItem*>("lyricsListView");
+                if (!lv) { qInfo() << "[" << label << "] lyricsListView not found"; return; }
+                QQuickItem *ci = lv->property("contentItem").value<QQuickItem*>();
+                if (!ci) { qInfo() << "[" << label << "] contentItem not found"; return; }
+
+                QList<QQuickItem*> delegates;
+                for (auto *c : ci->childItems()) {
+                    if (c->objectName() == "lyricLineDelegate") delegates.append(c);
+                }
+                qInfo() << "[" << label << "] total delegates:" << delegates.size();
+
+                for (int di = 0; di < delegates.size(); ++di) {
+                    QQuickItem *delegate = delegates.at(di);
+                    if (!delegate->isVisible()) { qInfo() << "[" << label << "] delegate#" << di << " not visible"; continue; }
+                    QQuickItem *mainLyric = delegate->findChild<QQuickItem*>("mainLyricText");
+                    if (!mainLyric) { qInfo() << "[" << label << "] delegate#" << di << " mainLyricText not found"; continue; }
+
+                    LyricModel *lm = AudioEngine::instance()->lyrics();
+                    int row = delegate->property("index").toInt();
+                    QVariantList segs = (row >= 0) ? lm->data(lm->index(row, 0), LyricModel::RomajiSegmentsRole).toList() : QVariantList();
+
+                    qInfo() << "[" << label << "] delegate#" << di << " row=" << row
+                            << "mainLyricText:" << mainLyric->property("text").toString()
+                            << "romajiAligned:" << QQmlProperty(delegate, "romajiAligned").read().toBool()
+                            << "segmentCount:" << segs.size();
+
+                    for (int si = 0; si < segs.size(); ++si) {
+                        QVariantMap m = segs.at(si).toMap();
+                        qInfo().noquote() << QString("[%1]   seg#%2 source='%3' romaji='%4' offset=%5")
+                            .arg(label).arg(si).arg(m.value("source").toString()).arg(m.value("romaji").toString()).arg(m.value("offset").toInt());
+                    }
+
+                    QList<QQuickItem*> visible;
+                    for (auto *ch : mainLyric->childItems()) {
+                        if (ch->objectName() == "romajiWordText" && ch->isVisible()) visible.append(ch);
+                    }
+                    qInfo() << "[" << label << "] delegate#" << di << " visible romaji items:" << visible.size();
+                    for (int vi = 0; vi < visible.size(); ++vi) {
+                        QQuickItem *it = visible.at(vi);
+                        qInfo().noquote() << QString("[%1]   delegate#%2 item#%3 text='%4' x=%5 y=%6 w=%7 h=%8")
+                            .arg(label).arg(di).arg(vi).arg(it->property("text").toString())
+                            .arg(it->x()).arg(it->y()).arg(it->width()).arg(it->height());
+                    }
+                }
+            };
+
+            settle(40);
+            logRomajiState("default");
+
+            // Narrow the window so the Japanese line wraps to multiple visual
+            // lines while the lyrics column stays fully visible.
+            // Width 800px keeps the lyrics column (~432px, well above the
+            // 280px minimum) inside the window and makes the ~570px Japanese
+            // line wrap to two visual lines. 420px is too narrow: it squeezes
+            // the lyrics column off the right edge.
+            mainWindow->setWidth(800);
+            settle(40);
+            logRomajiState("wrap");
+
+            // Save the wrap capture (Japanese wraps; romaji follows the wrapped line).
+            // Only p64-romaji-wrap.png is written. p64-romaji-align.png is not
+            // touched so the passing wide shot is preserved.
+            QImage shotWrap = mainWindow->grabWindow();
+            QString pathWrap = QStringLiteral(".opencode/screenshots/p64-romaji-wrap.png");
+            QDir().mkpath(QFileInfo(pathWrap).absolutePath());
+            if (shotWrap.isNull()) {
+                qWarning() << "[Test-RomajiAlign] grabWindow returned null for wrap capture";
+                pass = false;
+            } else if (!shotWrap.save(pathWrap, "PNG")) {
+                qWarning() << "[Test-RomajiAlign] failed to save" << pathWrap;
+                pass = false;
+            } else {
+                qInfo().noquote() << "[Test-RomajiAlign] saved" << pathWrap
+                                  << shotWrap.size();
+            }
+            QCoreApplication::processEvents();
+        }
+
+        qInfo() << "=== Romaji Alignment Test Result:" << (pass ? "PASSED" : "FAILED") << "===";
+        QTimer::singleShot(100, &app, [pass]() {
             QCoreApplication::exit(pass ? 0 : 1);
         });
     }

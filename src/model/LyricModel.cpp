@@ -698,11 +698,24 @@ void LyricModel::parseLrcContent(const QString &content)
             const auto segs = RomajiConverter::toRomajiSegments(it.text);
             QVariantList vSegs;
             vSegs.reserve(segs.size());
+            // Segments are emitted in source order; inter-word whitespace is not
+            // a segment, so advance past it before recording each segment's
+            // character offset. The offset lets the UI measure the span's
+            // rendered centre on the real lyric line.
+            int charOffset = 0;
+            const int textLen = it.text.size();
             for (const auto &s : segs) {
+                while (charOffset < textLen
+                       && (it.text.at(charOffset) == QLatin1Char(' ')
+                           || it.text.at(charOffset) == QLatin1Char('\t'))) {
+                    ++charOffset;
+                }
                 QVariantMap sm;
                 sm[QStringLiteral("source")] = s.source;
                 sm[QStringLiteral("romaji")] = s.romaji;
+                sm[QStringLiteral("offset")] = charOffset;
                 vSegs.append(sm);
+                charOffset += s.source.size();
             }
             romajiSegments.append(vSegs);
         } else {

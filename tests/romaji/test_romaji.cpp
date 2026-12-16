@@ -193,8 +193,8 @@ int main(int argc, char *argv[])
     // Check 4: sample line splits on standalone particles.
     // Input: 午前零時の通知が誰かを嘲笑う
     //   午前零時 -> gozenrēji, の -> no, 通知 -> tsūchi, が -> ga,
-    //   誰か -> dareka, を -> wo, 嘲笑う -> chōshōu
-    // Expected: gozenrēji no tsūchi ga dareka wo chōshōu
+    //   誰か -> dareka, を -> wo, 嘲笑う -> azawarau (word dict reading)
+    // Expected: gozenrēji no tsūchi ga dareka wo azawarau
     {
         QString input = QString::fromUtf8(
             "\xE5\x8D\x88\xE5\x89\x8D\xE9\x9B\xB6\xE6\x99\x82"
@@ -219,11 +219,7 @@ int main(int argc, char *argv[])
             .append(QLatin1Char(' '))
             .append(QLatin1String("wo"))
             .append(QLatin1Char(' '))
-            .append(QLatin1Char('c')).append(QLatin1Char('h'))
-            .append(QChar(0x014D))  // ō
-            .append(QLatin1Char('s')).append(QLatin1Char('h'))
-            .append(QChar(0x014D))  // ō
-            .append(QLatin1Char('u'));
+            .append(QLatin1String("azawarau"));
         QString actual = RomajiConverter::toRomaji(input);
         out << "[Check 4] Sample line: input=" << input
             << " expected=" << expected
@@ -520,6 +516,137 @@ int main(int argc, char *argv[])
             out << "[Check 14] PASS" << Qt::endl;
         } else {
             out << "[Check 14] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 15: 散々 resolves via the word dictionary to sanzan, not the
+    // per-character iteration-mark fallback (which would give chiji).
+    {
+        QString input = QString::fromUtf8("\xE6\x95\xA3\xE3\x80\x85"); // 散々
+        QString wordReading = RomajiConverter::lookupWordReading(input);
+        out << "[Check 15] Word dictionary 散々: input=" << input
+            << " wordReading='" << wordReading << "'" << Qt::endl;
+        if (wordReading != QStringLiteral("さんざん")) {
+            out << "[Check 15] FAIL: 散々 not sanzan in word dictionary" << Qt::endl;
+            allPass = false;
+        }
+        QString actual = RomajiConverter::toRomaji(input);
+        out << "[Check 15] Word dictionary 散々: input=" << input
+            << " expected=sanzan actual=" << actual << Qt::endl;
+        if (actual == QStringLiteral("sanzan")) {
+            out << "[Check 15] PASS" << Qt::endl;
+        } else {
+            out << "[Check 15] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 16: the sample line それなら期待通りになんでもやろう splits
+    // into more than one segment, each with non-empty romaji. The sources
+    // cover the whole line and no character is dropped. The long blob
+    // 期待通りになんでもやろう must NOT appear as a single segment.
+    {
+        QString input = QString::fromUtf8(
+            "\xE3\x81\x9D\xE3\x82\x8C\xE3\x81\xAA\xE3\x82\x89"
+            "\xE6\x9C\x9F\xE5\xBE\x85\xE9\x80\x9A\xE3\x82\x8A"
+            "\xE3\x81\xAB\xE3\x81\xAA\xE3\x82\x93\xE3\x81\xA7"
+            "\xE3\x82\x82\xE3\x82\x84\xE3\x82\x8D\xE3\x81\x86");
+        QVector<RomajiConverter::RomajiSegment> segs =
+            RomajiConverter::toRomajiSegments(input);
+        out << "[Check 16] Sample line segments: count=" << segs.size() << Qt::endl;
+        int nonEmpty = 0;
+        QString rejoined;
+        bool hasBlob = false;
+        bool hasWaitidori = false;
+        bool hasNandemo = false;
+        bool hasYarou = false;
+        bool hasNiNandemoYarou = false;
+        for (const auto &s : segs) {
+            out << "    seg source='" << s.source << "' romaji='" << s.romaji << "'" << Qt::endl;
+            if (!s.romaji.isEmpty())
+                ++nonEmpty;
+            rejoined += s.source;
+            // The forbidden blob: 期待通りになんでもやろう as one segment.
+            if (s.source == QString::fromUtf8(
+                "\xE6\x9C\x9F\xE5\xBE\x85\xE9\x80\x9A\xE3\x82\x8A"
+                "\xE3\x81\xAB\xE3\x81\xAA\xE3\x82\x93\xE3\x81\xA7"
+                "\xE3\x82\x82\xE3\x82\x84\xE3\x82\x8D\xE3\x81\x86"))
+                hasBlob = true;
+            // になんでもやろう must NOT appear as a single segment.
+            if (s.source == QString::fromUtf8(
+                "\xE3\x81\xAB\xE3\x81\xAA\xE3\x82\x93\xE3\x81\xA7"
+                "\xE3\x82\x82\xE3\x82\x84\xE3\x82\x8D\xE3\x81\x86"))
+                hasNiNandemoYarou = true;
+            if (s.source == QString::fromUtf8(
+                "\xE6\x9C\x9F\xE5\xBE\x85\xE9\x80\x9A\xE3\x82\x8A"))
+                hasWaitidori = true;
+            if (s.source == QString::fromUtf8(
+                "\xE3\x81\xAA\xE3\x82\x93\xE3\x81\xA7\xE3\x82\x82"))
+                hasNandemo = true;
+            if (s.source == QString::fromUtf8(
+                "\xE3\x82\x84\xE3\x82\x8D\xE3\x81\x86"))
+                hasYarou = true;
+        }
+        bool ok = segs.size() > 1
+            && nonEmpty > 1
+            && rejoined == input
+            && !hasBlob
+            && !hasNiNandemoYarou
+            && hasWaitidori
+            && hasNandemo
+            && hasYarou;
+        if (ok) {
+            out << "[Check 16] PASS" << Qt::endl;
+        } else {
+            out << "[Check 16] FAIL: missing "
+                   "expect segmentation (期待通り/なんでも/やろう separate, "
+                   "no になんでもやろう blob)" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 17: 東京 is in the word index with reading とうきょう, so the
+    // dictionary word reading must be used (tōkyō), not the per-character
+    // on-reading fallback. The test fails if 東京 is missing from the index.
+    {
+        QString input = QString::fromUtf8(
+            "\xE6\x9D\xB1\xE4\xBA\xAC"); // 東京
+        QString wordReading = RomajiConverter::lookupWordReading(input);
+        out << "[Check 17] Word index 東京: input=" << input
+            << " wordReading='" << wordReading << "'" << Qt::endl;
+        if (wordReading != QStringLiteral("とうきょう")) {
+            out << "[Check 17] FAIL: 東京 not in word index or wrong reading" << Qt::endl;
+            allPass = false;
+        }
+        QString actual = RomajiConverter::toRomaji(input);
+        out << "[Check 17] Word index 東京: input=" << input
+            << " actual=" << actual << Qt::endl;
+        // 東京 -> tōkyō (from とうきょう)
+        bool ok = wordReading == QStringLiteral("とうきょう")
+            && actual.contains(QChar(0x014D))
+            && actual.contains(QStringLiteral("ky"))
+            && actual.contains(QChar(0x014D));
+        if (ok) {
+            out << "[Check 17] PASS" << Qt::endl;
+        } else {
+            out << "[Check 17] FAIL" << Qt::endl;
+            allPass = false;
+        }
+    }
+
+    // Check 18: the iteration-mark 々 fallback still converts when the
+    // kanji+々 sequence is not in the word index. 人々 -> hitobito via
+    // rendaku, not via the word dictionary.
+    {
+        QString input = QString(QChar(0x4EBA)) + QString(QChar(0x3005)); // 人々
+        QString actual = RomajiConverter::toRomaji(input);
+        out << "[Check 18] Iteration fallback 人々: input=" << input
+            << " expected=hitobito actual=" << actual << Qt::endl;
+        if (actual == QStringLiteral("hitobito")) {
+            out << "[Check 18] PASS" << Qt::endl;
+        } else {
+            out << "[Check 18] FAIL" << Qt::endl;
             allPass = false;
         }
     }

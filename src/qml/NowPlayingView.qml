@@ -5,6 +5,7 @@ import rhx.audio 1.0
 import rhx.ui 1.0
 import rhx.config 1.0
 import rhx.theme 1.0
+import rhx.romaji 1.0
 
 Item {
     id: root
@@ -731,16 +732,34 @@ Item {
                         }
                         readonly property string alignSetting: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.lyricsAlign) ? ConfigManager.lyricsAlign : "right"
                         readonly property real maxContentWidth: Math.max(10, lineDelegate.width - 44)
-                        // Aligned romaji layout: each romaji segment sits above its
-                        // matching Japanese word segment. Used only for lines without
-                        // word-level timing data, so the word-by-word highlight path
-                        // (single StyledText) is untouched.
+                        // Aligned romaji layout: each romaji word is positioned
+                        // geometrically centered above its source span on the real
+                        // lyric line (the visible mainLyricText). Applies to both
+                        // plain lines and word-timed lines; the main lyric Text
+                        // stays visible as the word-by-word highlight surface.
                         readonly property bool romajiAligned: ConfigManager.showRomaji
-                            && !Boolean(model.hasWords)
                             && (typeof model.romajiSegments !== "undefined" && model.romajiSegments !== null)
                             && model.romajiSegments.length > 0
-                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, Math.max((transLyricText.visible ? transLyricText.implicitWidth : 0), (romajiFlow.visible ? romajiFlow.implicitWidth : 0)))
+                        readonly property real naturalTextWidth: Math.max(mainLyricText.implicitWidth, (transLyricText.visible ? transLyricText.implicitWidth : 0))
                         readonly property real boundedWidth: Math.min(maxContentWidth, Math.max(1, naturalTextWidth))
+                        readonly property int romajiFontSize: Math.max(12, Math.round(root.effectiveLyricsFontSize * 0.50))
+                        // Fixed line height for the lyric Text so wrapped visual
+                        // lines are spaced apart enough for each romaji word to
+                        // sit in the gap above its own visual line without
+                        // overlapping the glyphs of the line above. The value is
+                        // the natural line height plus the romaji height plus a
+                        // small padding, matching what RomajiAlignmentHelper
+                        // uses for measurement.
+                        readonly property int lyricLineHeight: Math.round(root.effectiveLyricsFontSize * 1.25) + Math.round(lineDelegate.romajiFontSize * 1.25) + 4
+                        readonly property real romajiContentWidth: textWrapper.width
+                        readonly property int romajiAlignInt: lineDelegate.alignSetting === "left" ? 0 : (lineDelegate.alignSetting === "center" ? 1 : 2)
+                        // Space reserved above the lyric line for the romaji of the
+                        // first visual line (romaji sits above its source span).
+                        readonly property real romajiTopSpace: lineDelegate.romajiAligned ? (romajiFontSize + 4) : 0
+                        // Raw lyric text (without word-highlight HTML) used to measure
+                        // source spans on the real line.
+                        readonly property string lyricRawText: (typeof model.text !== "undefined" && model.text !== null) ? ("" + model.text) : ""
+                        readonly property var romajiSegmentList: (typeof model.romajiSegments !== "undefined" && model.romajiSegments !== null) ? model.romajiSegments : []
 
                         Column {
                             id: textWrapper
@@ -754,74 +773,13 @@ Item {
                             anchors.horizontalCenter: lineDelegate.alignSetting === "center" ? parent.horizontalCenter : undefined
                             spacing: 4
 
-                            // Aligned romaji layout: one cell per segment pair,
-                            // romaji above its matching Japanese word.
-                            Flow {
-                                id: romajiSegmentsFlow
-                                objectName: "romajiSegmentsFlow"
+                            // Space reserved above the lyric line so the romaji of
+                            // the first visual line has room to sit above its span.
+                            Item {
+                                objectName: "romajiTopSpacer"
                                 width: textWrapper.width
-                                visible: lineDelegate.romajiAligned
-                                spacing: Math.max(3, Math.round(root.effectiveLyricsFontSize * 0.28))
-                                property var segments: (typeof model.romajiSegments !== "undefined" && model.romajiSegments !== null) ? model.romajiSegments : []
-
-                                Repeater {
-                                    model: romajiSegmentsFlow.segments
-                                    delegate: Column {
-                                        objectName: "romajiSegmentCell"
-                                        spacing: 0
-
-                                        Text {
-                                            objectName: "romajiSegmentText"
-                                            width: parent.width
-                                            text: (modelData && typeof modelData.romaji !== "undefined") ? ("" + modelData.romaji) : ""
-                                            visible: text.length > 0
-                                            font.pixelSize: Math.max(12, Math.round(root.effectiveLyricsFontSize * 0.50))
-                                            font.bold: false
-                                            color: lineDelegate.isActive ? Theme.textSecondary : Theme.textMuted
-                                            opacity: lineDelegate.isActive ? 0.9 : (lineMouse.containsMouse ? 0.7 : 0.5)
-                                            horizontalAlignment: Text.AlignHCenter
-                                        }
-                                        Text {
-                                            objectName: "romajiSegmentSourceText"
-                                            width: parent.width
-                                            text: (modelData && typeof modelData.source !== "undefined") ? ("" + modelData.source) : ""
-                                            font.pixelSize: root.effectiveLyricsFontSize
-                                            font.bold: lineDelegate.isActive
-                                            color: lineDelegate.isActive ? Theme.textPrimary : Theme.textSecondary
-                                            opacity: lineDelegate.isActive ? 1.0 : (lineMouse.containsMouse ? 0.75 : 0.35)
-                                            scale: lineDelegate.isActive ? 1.0 : (root.effectiveLyricsFontSize > 0 ? Math.max(13, Math.round(root.effectiveLyricsFontSize * 0.72)) / root.effectiveLyricsFontSize : 0.72)
-                                            transformOrigin: lineDelegate.alignSetting === "left" ? Item.Left : (lineDelegate.alignSetting === "center" ? Item.Center : Item.Right)
-                                            horizontalAlignment: Text.AlignHCenter
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Romaji line: word-separated romaji above the Japanese line
-                            // (lines with word-level timing data keep this layout).
-                            Flow {
-                                id: romajiFlow
-                                objectName: "romajiFlow"
-                                width: textWrapper.width
-                                visible: !lineDelegate.romajiAligned && ConfigManager.showRomaji && Boolean(model.romaji && model.romaji.length > 0)
-                                spacing: 6
-                                property var romajiWords: (typeof model.romaji !== "undefined" && model.romaji !== null && model.romaji.length > 0) ? ("" + model.romaji).split(/\s+/).filter(function(w) { return w.length > 0; }) : []
-                                transform: Translate {
-                                    x: lineDelegate.alignSetting === "left" ? 0
-                                        : Math.max(0, (lineDelegate.alignSetting === "center" ? (textWrapper.width - romajiFlow.implicitWidth) / 2
-                                        : (textWrapper.width - romajiFlow.implicitWidth)))
-                                }
-
-                                Repeater {
-                                    model: romajiFlow.romajiWords
-                                    Text {
-                                        text: modelData
-                                        font.pixelSize: Math.max(12, Math.round(root.effectiveLyricsFontSize * 0.50))
-                                        font.bold: false
-                                        color: lineDelegate.isActive ? Theme.textSecondary : Theme.textMuted
-                                        opacity: lineDelegate.isActive ? 0.9 : (lineMouse.containsMouse ? 0.7 : 0.5)
-                                    }
-                                }
+                                height: lineDelegate.romajiTopSpace
+                                visible: lineDelegate.romajiTopSpace > 0
                             }
 
                             // Main lyric text line (Single text flow: word-by-word highlight or whole-line highlight)
@@ -829,7 +787,8 @@ Item {
                                 id: mainLyricText
                                 objectName: "mainLyricText"
                                 width: textWrapper.width
-                                visible: !lineDelegate.romajiAligned
+                                visible: true
+                                clip: false
                                 textFormat: Boolean(model.hasWords) ? Text.StyledText : Text.PlainText
                                 text: {
                                     var raw = (typeof model.text !== "undefined" && model.text !== null) ? ("" + model.text) : "";
@@ -845,7 +804,9 @@ Item {
                                 opacity: lineDelegate.isActive ? 1.0 : (lineMouse.containsMouse ? 0.75 : 0.35)
                                 scale: lineDelegate.isActive ? 1.0 : (root.effectiveLyricsFontSize > 0 ? Math.max(13, Math.round(root.effectiveLyricsFontSize * 0.72)) / root.effectiveLyricsFontSize : 0.72)
                                 transformOrigin: lineDelegate.alignSetting === "left" ? Item.Left : (lineDelegate.alignSetting === "center" ? Item.Center : Item.Right)
-                                wrapMode: Text.WordWrap
+                                wrapMode: Text.Wrap
+                                lineHeightMode: Text.FixedHeight
+                                lineHeight: lineDelegate.lyricLineHeight
                                 horizontalAlignment: lineDelegate.alignSetting === "left" ? Text.AlignLeft : (lineDelegate.alignSetting === "center" ? Text.AlignHCenter : Text.AlignRight)
 
                                 Behavior on scale {
@@ -863,6 +824,36 @@ Item {
                                 Behavior on color {
                                     ColorAnimation {
                                         duration: 200
+                                    }
+                                }
+
+                                // Romaji overlay: each romaji word is positioned
+                                // geometrically centered above its source span on
+                                // this real lyric line. The main lyric Text stays
+                                // visible below as the highlight surface.
+                                Repeater {
+                                    objectName: "romajiOverlay"
+                                    model: lineDelegate.romajiAligned ? lineDelegate.romajiSegmentList : []
+                                    delegate: Text {
+                                        objectName: "romajiWordText"
+                                        text: (modelData && typeof modelData.romaji !== "undefined") ? ("" + modelData.romaji) : ""
+                                        visible: text.length > 0 && lineDelegate.romajiAligned
+                                        font.pixelSize: lineDelegate.romajiFontSize
+                                        font.bold: false
+                                        color: lineDelegate.isActive ? Theme.textSecondary : Theme.textMuted
+                                        opacity: lineDelegate.isActive ? 0.9 : (lineMouse.containsMouse ? 0.7 : 0.5)
+                                        clip: false
+                                        property var romajiMeasure: RomajiAlignmentHelper.measureSpan(
+                                            lineDelegate.lyricRawText,
+                                            (modelData && typeof modelData.offset !== "undefined") ? modelData.offset : 0,
+                                            (modelData && typeof modelData.source !== "undefined") ? ("" + modelData.source).length : 0,
+                                            root.effectiveLyricsFontSize,
+                                            lineDelegate.romajiContentWidth,
+                                            romajiAlignInt,
+                                        lineDelegate.isActive,
+                                        lineDelegate.lyricLineHeight)
+                                        x: romajiMeasure.valid ? (romajiMeasure.centerX - (implicitWidth / 2)) : 0
+                                        y: romajiMeasure.valid ? (romajiMeasure.lineTopY - height - 4) : 0
                                     }
                                 }
                             }

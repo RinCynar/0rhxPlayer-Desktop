@@ -13,13 +13,20 @@
 // vowel mark (ー). This policy is applied consistently across the whole module.
 //
 // Kanji readings come from a bundled KANJIDIC2-derived dictionary asset
-// (assets/dictionary/kanji_readings.txt). Lookup strategy for a kanji run:
-//   1. compound / word-level lookup first (the bundled dictionary is
-//      character-level per KANJIDIC2, so multi-character runs fall through);
-//   2. per-character fallback: for compounds (>=2 kanji) the first on-reading
-//      of each character is used; for a single kanji the first kun-reading
-//      (okurigana stripped to its base segment) is used, falling back to the
-//      on-reading when no kun-reading exists.
+// (assets/dictionary/kanji_readings.txt). A word-level reading index derived
+// from EDRDG EDICT2 (assets/dictionary/word_readings.txt) provides
+// whole-word readings for multi-character sequences. Lookup strategy for a
+// kanji run:
+//   1. longest-match word lookup first: the whole run is tried as a word,
+//      then progressively shorter prefixes; the first match wins and the
+//      remainder is processed recursively;
+//   2. per-character KANJIDIC2 fallback: for compounds (>=2 kanji) the first
+//      on-reading of each character is used; for a single kanji the first
+//      kun-reading (okurigana stripped to its base segment) is used, falling
+//      back to the on-reading when no kun-reading exists.
+//   The iteration mark 々 is part of the word run and participates in the
+//   word lookup; when it is not consumed by a longer dictionary match it
+//   repeats the preceding kanji's reading with rendaku.
 //
 // Input sanitization: bracketed tag segments (e.g. "[ artist]:") with an
 // optional trailing halfwidth or fullwidth colon are stripped from the
@@ -72,8 +79,15 @@ public:
     static QString kanjiToRomaji(QChar kanji);
     static QString kanjiRunToRomaji(const QString &kanjiRun);
 
+    // Word-level reading lookup. Returns the hiragana reading for a whole
+    // word (kanji sequence, possibly ending in the iteration mark 々) if it
+    // is in the bundled EDICT2-derived word dictionary, or an empty string
+    // otherwise. The caller converts the reading to romaji with kanaToRomaji.
+    static QString lookupWordReading(const QString &word);
+
 private:
     static void ensureDictionaryLoaded();
+    static void ensureWordDictionaryLoaded();
     static QString baseRomaji(QChar ch);
     static QString lookupKanjiReading(QChar kanji, bool compoundContext);
     static QString hexKey(ushort codepoint);

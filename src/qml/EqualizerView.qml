@@ -691,7 +691,7 @@ Item {
                                 property bool expanded: false
 
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: bandCard.expanded ? 232 : 132
+                                Layout.preferredHeight: bandCard.expanded ? 162 : 70
                                 radius: 16
                                 color: Theme.surfaceContainer
                                 border.width: 1
@@ -705,126 +705,12 @@ Item {
                                     // Header Row
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        Layout.fillHeight: true
                                         spacing: 14
-
-                                        // Vertical Gain Slider
-                                        Item {
-                                            id: gainSliderArea
-                                            Layout.preferredWidth: 44
-                                            Layout.preferredHeight: 92
-
-                                            ColumnLayout {
-                                                anchors.fill: parent
-                                                spacing: 4
-
-                                                // Gain Badge
-                                                Rectangle {
-                                                    Layout.fillWidth: true
-                                                    height: 22
-                                                    radius: 6
-                                                    color: Theme.surfaceContainerHighest
-                                                    border.width: 1
-                                                    border.color: Theme.borderSubtle
-
-                                                    Text {
-                                                        anchors.centerIn: parent
-                                                        text: root.formatDb(bandCard.bandGain)
-                                                        font.pixelSize: 9
-                                                        font.bold: true
-                                                        color: (Math.abs(bandCard.bandGain) > 0.05) ? Theme.primary : Theme.textPrimary
-                                                    }
-
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onDoubleClicked: AudioEngine.setEqBand(bandCard.bandIndex, 0.0)
-                                                    }
-                                                }
-
-                                                // Vertical Track
-                                                Item {
-                                                    id: vTrack
-                                                    Layout.fillWidth: true
-                                                    Layout.fillHeight: true
-
-                                                    Rectangle {
-                                                        anchors.centerIn: parent
-                                                        width: 6
-                                                        height: parent.height - 10
-                                                        radius: 3
-                                                        color: Theme.surfaceContainerHighest
-
-                                                        Rectangle {
-                                                            anchors.centerIn: parent
-                                                            width: 12
-                                                            height: 2
-                                                            radius: 1
-                                                            color: Theme.outline
-                                                        }
-
-                                                        Rectangle {
-                                                            readonly property real trackH: parent.height
-                                                            readonly property real centerY: trackH * 0.5
-                                                            readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCard.bandGain))) / 24.0
-                                                            readonly property real targetY: gainRatio * trackH
-                                                            x: 0
-                                                            y: Math.min(centerY, targetY)
-                                                            width: parent.width
-                                                            height: Math.abs(targetY - centerY)
-                                                            radius: 3
-                                                            color: Theme.primary
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        id: vThumb
-                                                        readonly property real trackH: parent.height - 10
-                                                        readonly property real gainRatio: (12.0 - Math.max(-12.0, Math.min(12.0, bandCard.bandGain))) / 24.0
-                                                        y: 5 + Math.max(0, Math.min(trackH, gainRatio * trackH)) - (height * 0.5)
-                                                        anchors.horizontalCenter: parent.horizontalCenter
-                                                        width: 16
-                                                        height: 16
-                                                        radius: 8
-                                                        color: Theme.primary
-                                                        border.width: 2
-                                                        border.color: Theme.onPrimary
-                                                        scale: vMouse.pressed ? 1.15 : (vMouse.containsMouse ? 1.08 : 1.0)
-
-                                                        Behavior on scale { NumberAnimation { duration: 100 } }
-                                                    }
-
-                                                    MouseArea {
-                                                        id: vMouse
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-
-                                                        function updateGain(mouseY) {
-                                                            var trackH = height - 10;
-                                                            var relY = Math.max(0.0, Math.min(trackH, mouseY - 5));
-                                                            var ratio = relY / trackH;
-                                                            var gain = 12.0 - (ratio * 24.0);
-                                                            gain = Math.round(gain * 10) / 10;
-                                                            AudioEngine.setEqBand(bandCard.bandIndex, gain);
-                                                        }
-
-                                                        onPositionChanged: function(mouse) {
-                                                            if (pressed) updateGain(mouse.y);
-                                                        }
-                                                        onPressed: function(mouse) {
-                                                            updateGain(mouse.y);
-                                                        }
-                                                        onDoubleClicked: {
-                                                            AudioEngine.setEqBand(bandCard.bandIndex, 0.0);
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
 
                                         // Band Info
                                         ColumnLayout {
-                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 76
                                             Layout.alignment: Qt.AlignVCenter
                                             spacing: 4
 
@@ -841,11 +727,129 @@ Item {
                                                 font.bold: true
                                                 color: Theme.primary
                                             }
+                                        }
+
+                                        // Horizontal Gain Slider Area
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            spacing: 12
 
                                             Text {
-                                                text: root.formatDb(bandCard.bandGain)
+                                                text: "-12 dB"
                                                 font.pixelSize: 11
+                                                font.bold: true
                                                 color: Theme.textMuted
+                                            }
+
+                                            // Interactive Gain Slider Track
+                                            Item {
+                                                id: gainSliderTrack
+                                                Layout.fillWidth: true
+                                                height: 28
+
+                                                // Track Background
+                                                Rectangle {
+                                                    anchors.centerIn: parent
+                                                    width: parent.width
+                                                    height: 6
+                                                    radius: 3
+                                                    color: Theme.surfaceContainerHighest
+
+                                                    // Center 0dB Notch
+                                                    Rectangle {
+                                                        anchors.centerIn: parent
+                                                        width: 2
+                                                        height: 12
+                                                        radius: 1
+                                                        color: Theme.outline
+                                                    }
+
+                                                    // Active Bidirectional Fill from Center
+                                                    Rectangle {
+                                                        readonly property real centerPos: parent.width * 0.5
+                                                        readonly property real currentRatio: (Math.max(-12.0, Math.min(12.0, bandCard.bandGain)) + 12.0) / 24.0
+                                                        readonly property real thumbPos: currentRatio * parent.width
+                                                        x: Math.min(centerPos, thumbPos)
+                                                        y: 0
+                                                        width: Math.abs(thumbPos - centerPos)
+                                                        height: parent.height
+                                                        radius: 3
+                                                        color: Theme.primary
+                                                    }
+                                                }
+
+                                                // Gain Thumb Handle
+                                                Rectangle {
+                                                    id: gainThumb
+                                                    readonly property real currentRatio: (Math.max(-12.0, Math.min(12.0, bandCard.bandGain)) + 12.0) / 24.0
+                                                    x: Math.max(0, Math.min(parent.width - width, currentRatio * parent.width - width * 0.5))
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: 18
+                                                    height: 18
+                                                    radius: 9
+                                                    color: Theme.primary
+                                                    border.width: 2
+                                                    border.color: Theme.onPrimary
+                                                    scale: gainMouse.pressed ? 1.15 : (gainMouse.containsMouse ? 1.08 : 1.0)
+
+                                                    Behavior on scale { NumberAnimation { duration: 100 } }
+                                                }
+
+                                                MouseArea {
+                                                    id: gainMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+
+                                                    function updateGain(mouseX) {
+                                                        var ratio = Math.max(0.0, Math.min(1.0, mouseX / width));
+                                                        var gain = (ratio * 24.0) - 12.0;
+                                                        gain = Math.round(gain * 10) / 10;
+                                                        AudioEngine.setEqBand(bandCard.bandIndex, gain);
+                                                    }
+
+                                                    onPositionChanged: function(mouse) {
+                                                        if (pressed) updateGain(mouse.x);
+                                                    }
+                                                    onPressed: function(mouse) {
+                                                        updateGain(mouse.x);
+                                                    }
+                                                    onDoubleClicked: {
+                                                        AudioEngine.setEqBand(bandCard.bandIndex, 0.0);
+                                                    }
+                                                }
+                                            }
+
+                                            Text {
+                                                text: "+12 dB"
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                color: Theme.textMuted
+                                            }
+
+                                            // Gain Value Badge (Double click to reset)
+                                            Rectangle {
+                                                Layout.preferredWidth: 68
+                                                Layout.preferredHeight: 30
+                                                radius: 8
+                                                color: Theme.surfaceContainerHighest
+                                                border.width: 1
+                                                border.color: Theme.borderSubtle
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: root.formatDb(bandCard.bandGain)
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    color: (Math.abs(bandCard.bandGain) > 0.05) ? Theme.primary : Theme.textPrimary
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onDoubleClicked: AudioEngine.setEqBand(bandCard.bandIndex, 0.0)
+                                                }
                                             }
                                         }
 

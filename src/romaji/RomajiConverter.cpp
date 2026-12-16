@@ -20,6 +20,17 @@ QHash<QString, KanjiReadings> &dictionary()
 
 bool g_dictLoaded = false;
 
+// File-static word dictionary, populated once from the bundled EDICT2-derived
+// word reading index. Maps a whole word (kanji sequence, possibly including
+// the iteration mark 々) to its hiragana reading.
+QHash<QString, QString> &wordDictionary()
+{
+    static QHash<QString, QString> dict;
+    return dict;
+}
+
+bool g_wordDictLoaded = false;
+
 // Kana base-romaji table. Excludes special characters that are handled
 // separately in the conversion loop:
 //   small tsu:  っ(3063) ッ(30C3) halfwidth(FF6F)
@@ -352,6 +363,7 @@ QString matchParticleAt(const QString &text, int i)
         {0x307E, 0x3067}, // まで
         {0x3088, 0x308A}, // より
         {0x3063, 0x3066}, // って
+        {0x306A, 0x3089}, // なら
     };
     if (i + 1 < text.size()) {
         for (const auto &p : kTwoChar) {
@@ -400,6 +412,40 @@ bool isIterationMarkChar(QChar ch)
     return ch.unicode() == 0x3005; // 々
 }
 
+// Check whether a character can be part of a dictionary word (kanji, kana, or
+// the iteration mark). Used by longestWordMatch to skip non-word characters.
+bool isWordChar(QChar ch)
+{
+    return RomajiConverter::isKanji(ch) || RomajiConverter::isKana(ch)
+        || isIterationMarkChar(ch);
+}
+
+// Find the longest dictionary word starting at position pos in text. Returns
+// the matched word string, or an empty string when no word is found. The word
+// may contain kanji, kana, and the iteration mark, so kanji+kana words like
+// 期待通り are matched as a whole. Maximum candidate length is capped to keep
+// lookup bounded.
+QString longestWordMatch(const QString &text, int pos)
+{
+    const int maxLen = qMin(30, text.size() - pos);
+    for (int len = maxLen; len >= 2; --len) {
+        QString candidate = text.mid(pos, len);
+        bool allWord = true;
+        for (const QChar &c : candidate) {
+            if (!isWordChar(c)) {
+                allWord = false;
+                break;
+            }
+        }
+        if (!allWord)
+            continue; // non-word char in candidate: longer matches also fail
+        QString reading = RomajiConverter::lookupWordReading(candidate);
+        if (!reading.isEmpty())
+            return candidate;
+    }
+    return QString();
+}
+
 // Voice the first consonant of a romaji reading (rendaku for the iteration
 // mark). Returns the romaji unchanged when no voiceable consonant leads.
 QString voicedRepeat(const QString &romaji)
@@ -427,6 +473,19 @@ QString voicedRepeat(const QString &romaji)
     return romaji;
 }
 
+// Macron form of an ASCII vowel. Returns a null QChar for non-vowels.
+QChar macronForVowel(QChar v)
+{
+    switch (v.unicode()) {
+    case 'a': return QChar(0x0101);
+    case 'i': return QChar(0x012B);
+    case 'u': return QChar(0x016B);
+    case 'e': return QChar(0x0113);
+    case 'o': return QChar(0x014D);
+    }
+    return QChar();
+}
+
 // Convert a run of kana/kanji (with pass-through characters) to romaji
 // without particle splitting. Used for content-word segments.
 QString convertRun(const QString &text)
@@ -449,29 +508,87 @@ QString convertRun(const QString &text)
         }
     };
 
-    for (const QChar &ch : text) {
+    const int len = text.size();
+    int i = 0;
+    while (i < len) {
+        QChar ch = text.at(i);
+
+        // Try longest dictionary word match at this position. A match wins
+        // over per-character processing and can span kanji+kana boundaries
+        // (e.g. 期待通り -> きたいどおり). The iteration mark 々 is also a
+        // word character, so 散々 can be matched here as well.
+        if (isWordChar(ch)) {
+            QString word = longestWordMatch(text, i);
+            if (!word.isEmpty()) {
+                flushKana();
+                flushKanji();
+                QString reading = RomajiConverter::lookupWordReading(word);
+                result += RomajiConverter::kanaToRomaji(reading);
+                i += word.size();
+                continue;
+            }
+        }
+
         if (RomajiConverter::isKana(ch)) {
             flushKanji();
+            // Long vowel mark (ー / halfwidth): when the preceding content
+            // was already flushed to result (e.g. by a dictionary word
+            // match), extend the last vowel of result directly. Adding ー
+            // to kanaRun would flush it in isolation and drop the mark,
+            // because kanaToRomaji sees an empty result with no vowel to
+            // extend. This applies to any word whose reading ends in a
+            // vowel and is followed by ー, not just シャッター.
+            // Only extend when the last character of result is an ASCII
+            // vowel, so a trailing consonant or ん is left untouched.
+            ushort u = ch.unicode();
+            if ((u == 0x30FC || u == 0xFF70) && kanaRun.isEmpty()
+                && !result.isEmpty()) {
+                QChar last = result.at(result.size() - 1);
+                QChar macron = macronForVowel(last);
+                if (!macron.isNull()) {
+                    result = result.left(result.size() - 1) + macron;
+                    i += 1;
+                    continue;
+                }
+            }
             kanaRun += ch;
+            i += 1;
         } else if (RomajiConverter::isKanji(ch)) {
             flushKana();
             kanjiRun += ch;
             lastKanji = ch;
+            i += 1;
         } else if (isIterationMarkChar(ch)) {
-            // 々: repeat the preceding kanji's reading with the first
-            // consonant voiced. Omitted when there is no preceding kanji or
-            // the reading is not found (deterministic omission).
+            // 々: first try the word dictionary for the kanji run plus this
+            // iteration mark (e.g. 散々 -> さんざん). A longer dictionary
+            // match wins over the iteration-mark rendaku. When no word
+            // match exists, repeat the preceding kanji's reading with the
+            // first consonant voiced. Omitted when there is no preceding
+            // kanji or the reading is not found (deterministic omission).
             flushKana();
+            if (!kanjiRun.isEmpty()) {
+                QString word = kanjiRun + ch;
+                QString wordReading = RomajiConverter::lookupWordReading(word);
+                if (!wordReading.isEmpty()) {
+                    result += RomajiConverter::kanaToRomaji(wordReading);
+                    kanjiRun.clear();
+                    lastKanji = QChar();
+                    i += 1;
+                    continue;
+                }
+            }
             flushKanji();
             if (!lastKanji.isNull()) {
                 QString reading = RomajiConverter::kanjiToRomaji(lastKanji);
                 if (!reading.isEmpty())
                     result += voicedRepeat(reading);
             }
+            i += 1;
         } else {
             flushKana();
             flushKanji();
             result += ch;
+            i += 1;
         }
     }
     flushKana();
@@ -725,6 +842,32 @@ void RomajiConverter::ensureDictionaryLoaded()
     }
 }
 
+void RomajiConverter::ensureWordDictionaryLoaded()
+{
+    if (g_wordDictLoaded)
+        return;
+    g_wordDictLoaded = true;
+
+    QFile file(QStringLiteral(":/assets/dictionary/word_readings.txt"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+
+    QTextStream in(&file);
+    // Qt 6 QTextStream defaults to UTF-8.
+    while (!in.atEnd()) {
+        QString line = in.readLine();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        int tab = line.indexOf(QLatin1Char('\t'));
+        if (tab < 0)
+            continue;
+        QString word = line.left(tab).trimmed();
+        QString reading = line.mid(tab + 1).trimmed();
+        if (!word.isEmpty() && !reading.isEmpty())
+            wordDictionary().insert(word, reading);
+    }
+}
+
 QString RomajiConverter::hexKey(ushort codepoint)
 {
     return QString::number(codepoint, 16).toUpper();
@@ -766,6 +909,15 @@ QString RomajiConverter::lookupKanjiReading(QChar kanji, bool compoundContext)
     return QString();
 }
 
+QString RomajiConverter::lookupWordReading(const QString &word)
+{
+    ensureWordDictionaryLoaded();
+    auto it = wordDictionary().constFind(word);
+    if (it == wordDictionary().cend())
+        return QString();
+    return it.value();
+}
+
 QString RomajiConverter::kanjiToRomaji(QChar kanji)
 {
     QString reading = lookupKanjiReading(kanji, false);
@@ -778,14 +930,24 @@ QString RomajiConverter::kanjiRunToRomaji(const QString &kanjiRun)
 {
     ensureDictionaryLoaded();
 
-    // 1. Compound / word-level lookup first. The bundled dictionary is
-    //    character-level (KANJIDIC2-derived), so a multi-character run is not
-    //    present as a compound key and this returns empty; the architecture
-    //    supports adding compound entries later.
+    // 1. Longest-match word lookup: try the whole run as a word, then
+    //    progressively shorter prefixes (minimum length 2). The first
+    //    dictionary match wins and the remainder is processed recursively.
+    //    This lets multi-character words use their actual word reading
+    //    (e.g. 午前 -> ごぜn) instead of the per-character on-reading
+    //    concatenation.
     if (kanjiRun.size() >= 2) {
-        // A genuine compound table could be keyed by the whole run. The
-        // character-level dictionary does not contain compound entries, so we
-        // fall through to the per-character strategy below.
+        for (int len = kanjiRun.size(); len >= 2; --len) {
+            QString prefix = kanjiRun.left(len);
+            QString reading = lookupWordReading(prefix);
+            if (!reading.isEmpty()) {
+                QString result = kanaToRomaji(reading);
+                QString remainder = kanjiRun.mid(len);
+                if (!remainder.isEmpty())
+                    result += kanjiRunToRomaji(remainder);
+                return result;
+            }
+        }
     }
 
     // 2. Per-character fallback: compounds use on-readings, single kanji use
@@ -869,6 +1031,24 @@ QVector<RomajiConverter::RomajiSegment> RomajiConverter::toRomajiSegments(const 
             continue;
         }
 
+        // Dictionary word match: a whole dictionary word is emitted as one
+        // segment. This wins over a particle split of the same span, so a
+        // particle character at the start of a dictionary word never splits
+        // it into pieces.
+        if (isWordChar(ch)) {
+            QString word = longestWordMatch(text, i);
+            if (!word.isEmpty()) {
+                flush();
+                RomajiSegment seg;
+                seg.source = word;
+                QString reading = RomajiConverter::lookupWordReading(word);
+                seg.romaji = RomajiConverter::kanaToRomaji(reading);
+                segments.append(seg);
+                i += word.size();
+                continue;
+            }
+        }
+
         QString particle = matchParticleAt(text, i);
         if (!particle.isEmpty() && isStandaloneParticle(text, i, particle.size())) {
             flush();
@@ -922,6 +1102,18 @@ QString RomajiConverter::toRomaji(const QString &text)
     int len = source.size();
     int i = 0;
     while (i < len) {
+        // Dictionary word match wins over a particle split of the same span.
+        // A whole dictionary word is accumulated as content so convertRun
+        // can use its actual reading, never split by a particle inside it.
+        if (isWordChar(source.at(i))) {
+            QString word = longestWordMatch(source, i);
+            if (!word.isEmpty()) {
+                content += word;
+                i += word.size();
+                continue;
+            }
+        }
+
         QString particle = matchParticleAt(source, i);
         if (!particle.isEmpty()) {
             int pLen = particle.size();
