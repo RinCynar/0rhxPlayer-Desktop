@@ -7,9 +7,9 @@
 #include <QTextCursor>
 #include <QAbstractTextDocumentLayout>
 #include <QFont>
-#include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QString>
+#include <QTextOption>
 
 RomajiAlignmentHelper::RomajiAlignmentHelper(QObject *parent)
     : QObject(parent)
@@ -51,10 +51,23 @@ QVariantMap RomajiAlignmentHelper::measureSpanImpl(const QString &fullText, int 
     QFont font = QGuiApplication::font();
     font.setPixelSize(fontPixelSize > 0 ? fontPixelSize : 12);
     font.setBold(bold);
-    QFontMetricsF fm(font);
 
     QTextDocument doc;
     doc.setDefaultFont(font);
+    // Match QML Text layout: QQuickTextPrivate::setLineGeometry wraps each
+    // visual line at exactly the Text item's width and positions line i at
+    // y = i * lineHeight for FixedHeight mode. A QTextDocument applies its
+    // documentMargin on both sides of the page and adds FixedHeight half
+    // leading to every line position, so zero the margin and report the
+    // accumulated fixed height for lineTopY below.
+    doc.setDocumentMargin(0);
+    // QML Text uses design metrics (qquicktext.cpp setupTextLayout:
+    // setUseDesignMetrics(renderType != NativeRendering)); mirror that so
+    // advance widths and wrap points match the visible Text item.
+    QTextOption docOption;
+    docOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    docOption.setUseDesignMetrics(true);
+    doc.setDefaultTextOption(docOption);
     // Wrap at the content width. QTextDocument wraps at the page size, which
     // matches a QML Text wrapping at the same width.
     doc.setPageSize(QSizeF(contentWidth, qreal(100000)));
@@ -84,9 +97,6 @@ QVariantMap RomajiAlignmentHelper::measureSpanImpl(const QString &fullText, int 
         return result;
     }
 
-    const QString spanText = fullText.mid(offset, length);
-    const qreal spanWidth = fm.horizontalAdvance(spanText);
-
     // Find the visual line whose character range holds the span start.
     int lineIndex = -1;
     for (int i = 0; i < layout->lineCount(); ++i) {
@@ -105,8 +115,6 @@ QVariantMap RomajiAlignmentHelper::measureSpanImpl(const QString &fullText, int 
 
     const QTextLine line = layout->lineAt(lineIndex);
     const int lineStartChar = line.textStart();
-    const int charInLine = offset - lineStartChar;
-    const QString prefixInLine = fullText.mid(lineStartChar, qMax(0, charInLine));
 
     const qreal naturalLineWidth = line.naturalTextWidth();
     qreal shift = 0.0;
@@ -116,13 +124,30 @@ QVariantMap RomajiAlignmentHelper::measureSpanImpl(const QString &fullText, int 
         shift = contentWidth - naturalLineWidth;
     }
 
-    const qreal spanStartX = shift + fm.horizontalAdvance(prefixInLine);
+    // Span geometry from the laid-out line itself (cursor positions include
+    // the actual glyph advances and wrap decisions), matching where QML Text
+    // paints the characters. Only the part of the span on this visual line
+    // contributes to the width when the span crosses a wrap.
+    const int spanEndOnLine = qMin(offset + length, lineStartChar + line.textLength());
+    const qreal spanStartX = shift + line.cursorToX(offset);
+    const qreal spanEndX = shift + line.cursorToX(spanEndOnLine);
+    const qreal spanWidth = spanEndX - spanStartX;
     const qreal centerX = spanStartX + spanWidth / 2.0;
+
+    // QML Text positions visual line i at exactly y = i * lineHeight in
+    // FixedHeight mode (setLineGeometry accumulates the fixed height per
+    // line); a QTextDocument with FixedHeight instead adds the block's half
+    // leading to every line position. Report the QML coordinate: the
+    // accumulated fixed height, or the natural line position when no fixed
+    // height is in use (the margin is zero, so accumulation matches QML).
+    const qreal reportedLineHeight = lineHeight > 0 ? qreal(lineHeight) : line.height();
+    const qreal lineTopY = lineHeight > 0 ? lineIndex * qreal(lineHeight)
+                                          : line.position().y();
 
     result.insert(QStringLiteral("valid"), true);
     result.insert(QStringLiteral("centerX"), centerX);
-    result.insert(QStringLiteral("lineTopY"), line.position().y());
-    result.insert(QStringLiteral("lineHeight"), line.height());
+    result.insert(QStringLiteral("lineTopY"), lineTopY);
+    result.insert(QStringLiteral("lineHeight"), reportedLineHeight);
     result.insert(QStringLiteral("spanWidth"), spanWidth);
     result.insert(QStringLiteral("lineIndex"), lineIndex);
     return result;
