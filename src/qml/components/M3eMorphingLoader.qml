@@ -1,15 +1,8 @@
 import QtQuick
 import rhx.theme 1.0
 
-// Material 3 Expressive morphing loading indicator (contained style).
-// Port of the reference sample: filled circular background container,
-// spring-physics morph between 7 polar shapes, continuous spin with a
-// 90-degree spring kick on every shape change.
 Item {
     id: loaderRoot
-
-    readonly property real TAU: Math.PI * 2
-
     width: size
     height: size
     implicitWidth: size
@@ -19,20 +12,15 @@ Item {
     property color color: Theme.primary
     property bool running: true
 
-    // Container fill behind the morphing shape (reference: contained mode)
-    property color containerColor: Theme.primaryContainer
+    property int morphDuration: 550
+    property real morphProgress: 0.0
 
-    // Reference: stepDuration = 0.65 s per shape, baseSpinSpeed = 1.25 rad/s,
-    // rotPerStep = 90 degrees of spring kick per shape change
-    readonly property real stepDuration: 0.65
-    readonly property real baseSpinSpeed: 1.25
-    readonly property real rotPerStep: Math.PI / 2
-
-    // Seconds of active animation; accumulates only while running
-    property real elapsed: 0.0
-
-    // Pre-sampled shape outlines (flat [x, y, ...] arrays)
+    // 7 official Material Shapes: SoftBurst, Cookie9, Pentagon, Pill, Sunny, Cookie4, Oval
     property var shapes: []
+
+    onMorphProgressChanged: {
+        updateMorphGeometry();
+    }
 
     onColorChanged: {
         if (canvas) canvas.requestPaint();
@@ -40,142 +28,349 @@ Item {
 
     Component.onCompleted: {
         initShapes();
-        canvas.requestPaint();
+        updateMorphGeometry();
     }
 
-    Timer {
-        id: tickTimer
-        interval: 16
-        repeat: true
-        running: loaderRoot.running && loaderRoot.visible
-        onTriggered: {
-            loaderRoot.elapsed += interval / 1000.0;
-            canvas.requestPaint();
+    NumberAnimation {
+        id: morphAnim
+        target: loaderRoot
+        property: "morphProgress"
+        from: 0.0
+        to: 7.0
+        duration: loaderRoot.morphDuration * 7
+        loops: Animation.Infinite
+        running: loaderRoot.running
+    }
+
+    // Continuous slow ambient spin (360 degrees over 12 seconds)
+    property real slowRotation: 0.0
+    NumberAnimation {
+        id: spinAnim
+        target: loaderRoot
+        property: "slowRotation"
+        from: 0.0
+        to: 360.0
+        duration: 12000
+        loops: Animation.Infinite
+        running: loaderRoot.running
+    }
+
+    // 90-degree step pulse rotation with Easing.OutBack spring overshoot
+    readonly property real pulseAngle: {
+        var p = loaderRoot.morphProgress % 7.0;
+        if (p < 0) p += 7.0;
+        var idx = Math.floor(p);
+        var frac = p - idx;
+
+        // Active transition during first 72% of step interval
+        var t = (frac < 0.72) ? (frac / 0.72) : 1.0;
+        var s = 1.35; // OutBack tension coefficient
+        var t1 = t - 1.0;
+        var eased = (t < 1.0) ? (t1 * t1 * ((s + 1.0) * t1 + s) + 1.0) : 1.0;
+        return idx * 90.0 + eased * 90.0;
+    }
+
+    // Elastic breathing scale
+    scale: 1.0 + 0.045 * Math.sin(((loaderRoot.morphProgress % 1.0) < 0 ? 0 : (loaderRoot.morphProgress % 1.0)) * Math.PI)
+
+    // --- Official Material Shapes geometry pipeline (androidx materialshapes port) ---
+    // Pipeline: base vertices -> per-vertex CornerRounding as quadratic Bezier
+    // corners (cut distance = r * tan((PI - cornerAngle) / 2), clamped to half
+    // the adjacent edge length) -> Bezier flattening -> closed-polyline
+    // arc-length resample to a uniform vertex count -> normalization to a
+    // centered outline with maximum radius 1 for morphing and drawing.
+
+    // Convert polar to cartesian coordinates
+    function polarToCartesian(r, theta) {
+        return { x: r * Math.cos(theta), y: r * Math.sin(theta) };
+    }
+
+    // Generate star polygon vertices (alternating outer/inner radius)
+    function starVertices(numVerticesPerRadius, radius, innerRadius, centerX, centerY) {
+        var result = [];
+        for (var i = 0; i < numVerticesPerRadius; ++i) {
+            var outer = polarToCartesian(radius, (Math.PI / numVerticesPerRadius) * 2 * i);
+            result.push(centerX + outer.x, centerY + outer.y);
+            var inner = polarToCartesian(innerRadius, (Math.PI / numVerticesPerRadius) * (2 * i + 1));
+            result.push(centerX + inner.x, centerY + inner.y);
         }
+        return result;
     }
 
-    // --- Spring physics (reference springStep, underdamped step response) ---
+    // Generate circle vertices (inscribed circle radius formula)
+    function circleVertices(numVertices, radius, centerX, centerY) {
+        var theta = Math.PI / numVertices;
+        var polygonRadius = radius / Math.cos(theta);
+        var result = [];
+        for (var i = 0; i < numVertices; ++i) {
+            var vertex = polarToCartesian(polygonRadius, (Math.PI / numVertices) * 2 * i);
+            result.push(centerX + vertex.x, centerY + vertex.y);
+        }
+        return result;
+    }
 
-    function springStep(x, stiffness, dampingRatio) {
-        if (x <= 0) return 0;
-        var w0 = Math.sqrt(stiffness);
-        var zeta = dampingRatio;
-        if (zeta < 1) {
-            var wd = w0 * Math.sqrt(1 - zeta * zeta);
-            var envelope = Math.exp(-zeta * w0 * x);
-            return 1 - envelope * (Math.cos(wd * x) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * x));
+    // Rotate a vertex list about a center (Kotlin Matrix rotateZ)
+    function rotateVertices(vertices, centerX, centerY, radians) {
+        var cos = Math.cos(radians);
+        var sin = Math.sin(radians);
+        var result = [];
+        for (var i = 0; i < vertices.length; i += 2) {
+            var dx = vertices[i] - centerX;
+            var dy = vertices[i + 1] - centerY;
+            result.push(centerX + dx * cos - dy * sin, centerY + dx * sin + dy * cos);
+        }
+        return result;
+    }
+
+    // Scale a vertex list about a center (Kotlin Matrix scale)
+    function scaleVertices(vertices, centerX, centerY, sx, sy) {
+        var result = [];
+        for (var i = 0; i < vertices.length; i += 2) {
+            result.push(centerX + (vertices[i] - centerX) * sx,
+                        centerY + (vertices[i + 1] - centerY) * sy);
+        }
+        return result;
+    }
+
+    // doRepeat(): repeat or mirror the point list around the center, carrying
+    // each point's own rounding radius through (official .kt:94-128)
+    function repeatPoints(points, radii, reps, centerX, centerY, mirroring) {
+        var np = points.length / 2;
+        var outPts = [];
+        var outRadii = [];
+        if (mirroring) {
+            var angles = [];
+            var distances = [];
+            for (var k = 0; k < np; ++k) {
+                angles.push(Math.atan2(points[k * 2 + 1] - centerY, points[k * 2] - centerX) * 180 / Math.PI);
+                distances.push(Math.sqrt(Math.pow(points[k * 2] - centerX, 2) + Math.pow(points[k * 2 + 1] - centerY, 2)));
+            }
+            var actualReps = reps * 2;
+            var sectionAngle = 360 / actualReps;
+            for (var it = 0; it < actualReps; ++it) {
+                for (var index = 0; index < np; ++index) {
+                    var i = (it % 2 === 0) ? index : np - 1 - index;
+                    if (i > 0 || it % 2 === 0) {
+                        var aDeg = sectionAngle * it +
+                            ((it % 2 === 0) ? angles[i] : sectionAngle - angles[i] + 2 * angles[0]);
+                        var a = aDeg * Math.PI / 180;
+                        outPts.push(centerX + distances[i] * Math.cos(a),
+                                    centerY + distances[i] * Math.sin(a));
+                        outRadii.push(radii[i]);
+                    }
+                }
+            }
         } else {
-            var envelopeCrit = Math.exp(-w0 * x);
-            return 1 - envelopeCrit * (1 + w0 * x);
+            for (var it2 = 0; it2 < np * reps; ++it2) {
+                var src = it2 % np;
+                var rad = (Math.floor(it2 / np) * 360 / reps) * Math.PI / 180;
+                var dx = points[src * 2] - centerX;
+                var dy = points[src * 2 + 1] - centerY;
+                var cos = Math.cos(rad);
+                var sin = Math.sin(rad);
+                outPts.push(centerX + dx * cos - dy * sin, centerY + dx * sin + dy * cos);
+                outRadii.push(radii[src]);
+            }
         }
+        return { points: outPts, radii: outRadii };
     }
 
-    // --- Polar shape functions (reference lobeFn / roundedPolygonFn / circle) ---
-
-    function circleFn() {
-        return function(theta) { return 1.0; };
-    }
-
-    function lobeFn(lobes, amp) {
-        return function(theta) {
-            return 0.92 + amp * Math.cos(lobes * theta);
-        };
-    }
-
-    function roundedPolygonFn(sides, roundness) {
-        return function(theta) {
-            var sector = loaderRoot.TAU / sides;
-            var local = ((theta % sector) + sector) % sector - sector / 2;
-            var base = Math.cos(sector / 2) / Math.cos(local);
-            return (1 - roundness) + Math.min(base, 1.38) * roundness;
-        };
-    }
-
-    // Reference samplePolarShape: uniform theta sampling over one full turn
-    function samplePolarShape(fn, segments) {
-        var pts = [];
-        for (var i = 0; i < segments; i++) {
-            var theta = (i / segments) * loaderRoot.TAU;
-            var r = fn(theta);
-            pts.push(Math.cos(theta) * r, Math.sin(theta) * r);
+    // Replace each vertex with a flattened quadratic Bezier corner using the
+    // vertex's own rounding radius; r = 0 keeps the sharp vertex
+    function roundAndFlatten(vertices, radii) {
+        var n = vertices.length / 2;
+        var result = [];
+        var segmentsPerCurve = 12;
+        for (var i = 0; i < n; ++i) {
+            var vx = vertices[i * 2];
+            var vy = vertices[i * 2 + 1];
+            var px = vertices[((i - 1 + n) % n) * 2];
+            var py = vertices[((i - 1 + n) % n) * 2 + 1];
+            var nx = vertices[((i + 1) % n) * 2];
+            var ny = vertices[((i + 1) % n) * 2 + 1];
+            var e1x = px - vx, e1y = py - vy;
+            var e2x = nx - vx, e2y = ny - vy;
+            var l1 = Math.sqrt(e1x * e1x + e1y * e1y);
+            var l2 = Math.sqrt(e2x * e2x + e2y * e2y);
+            var r = radii[i];
+            if (r <= 0 || l1 <= 0 || l2 <= 0) {
+                result.push(vx, vy);
+                continue;
+            }
+            var u1x = e1x / l1, u1y = e1y / l1;
+            var u2x = e2x / l2, u2y = e2y / l2;
+            var cosA = u1x * u2x + u1y * u2y;
+            if (cosA > 1) cosA = 1;
+            if (cosA < -1) cosA = -1;
+            var theta = Math.acos(cosA);
+            var cut = r * Math.tan((Math.PI - theta) / 2);
+            var maxCut = Math.min(l1, l2) / 2;
+            if (cut > maxCut) cut = maxCut;
+            var p0x = vx + u1x * cut, p0y = vy + u1y * cut;
+            var p1x = vx + u2x * cut, p1y = vy + u2y * cut;
+            for (var s = 1; s <= segmentsPerCurve; ++s) {
+                var t = s / segmentsPerCurve;
+                var mt = 1 - t;
+                result.push(mt * mt * p0x + 2 * mt * t * vx + t * t * p1x,
+                            mt * mt * p0y + 2 * mt * t * vy + t * t * p1y);
+            }
         }
-        return pts;
+        return result;
     }
 
+    // Resample a closed polyline to exactly targetCount points at uniform
+    // arc-length intervals (no duplicated endpoint)
+    function resampleClosedPolyline(points, targetCount) {
+        var n = points.length / 2;
+        if (n < 3) return points;
+        var cum = [0];
+        var total = 0;
+        for (var i = 0; i < n; ++i) {
+            var j = (i + 1) % n;
+            var dx = points[j * 2] - points[i * 2];
+            var dy = points[j * 2 + 1] - points[i * 2 + 1];
+            total += Math.sqrt(dx * dx + dy * dy);
+            cum.push(total);
+        }
+        if (total <= 0) return points;
+        var result = [];
+        var seg = 0;
+        for (var s = 0; s < targetCount; ++s) {
+            var d = total * s / targetCount;
+            while (seg < n - 1 && cum[seg + 1] < d) ++seg;
+            var segStart = cum[seg];
+            var segLen = cum[seg + 1] - segStart;
+            var t = segLen > 0 ? (d - segStart) / segLen : 0;
+            var j2 = (seg + 1) % n;
+            result.push(points[seg * 2] + t * (points[j2 * 2] - points[seg * 2]),
+                        points[seg * 2 + 1] + t * (points[j2 * 2 + 1] - points[seg * 2 + 1]));
+        }
+        return result;
+    }
+
+    // normalized(): center the outline and scale it so its maximum extent
+    // (half of width/height) becomes a radius of 1
+    function normalizePoints(points) {
+        var n = points.length / 2;
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (var i = 0; i < n; ++i) {
+            var x = points[i * 2];
+            var y = points[i * 2 + 1];
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+        var cx = (minX + maxX) / 2;
+        var cy = (minY + maxY) / 2;
+        var half = Math.max(maxX - minX, maxY - minY) / 2;
+        if (half <= 0) half = 1;
+        var scale = 1 / half;
+        var result = [];
+        for (var j = 0; j < n; ++j) {
+            result.push((points[j * 2] - cx) * scale, (points[j * 2 + 1] - cy) * scale);
+        }
+        return result;
+    }
+
+    // Flatten corners, resample to the uniform morph vertex count, normalize
+    function buildShape(vertices, radii) {
+        return normalizePoints(resampleClosedPolyline(roundAndFlatten(vertices, radii), 144));
+    }
+
+    // softBurst: customPolygon 2 points, reps = 10 (.kt:21-29)
+    function softBurstShape() {
+        var repeated = repeatPoints([0.193, 0.277, 0.176, 0.055], [0.053, 0.053], 10, 0.5, 0.5, false);
+        return buildShape(repeated.points, repeated.radii);
+    }
+
+    // cookie9: star 9, innerRadius 0.8, rounding 0.5, rotated -90 (.kt:32-39)
+    function cookie9Shape() {
+        var radii = [];
+        for (var i = 0; i < 18; ++i) radii.push(0.5);
+        var v = rotateVertices(starVertices(9, 1.0, 0.8, 0.5, 0.5), 0.5, 0.5, -Math.PI / 2);
+        return buildShape(v, radii);
+    }
+
+    // pentagon: customPolygon 3 points, reps = 1, mirroring (.kt:42-52)
+    function pentagonShape() {
+        var repeated = repeatPoints([0.5, -0.009, 1.03, 0.365, 0.828, 0.97],
+                                    [0.172, 0.164, 0.169], 1, 0.5, 0.5, true);
+        return buildShape(repeated.points, repeated.radii);
+    }
+
+    // pill: customPolygon 3 points, reps = 2, mirroring (.kt:55-65)
+    function pillShape() {
+        var repeated = repeatPoints([0.961, 0.039, 1.001, 0.428, 1.0, 0.609],
+                                    [0.426, 0, 1.0], 2, 0.5, 0.5, true);
+        return buildShape(repeated.points, repeated.radii);
+    }
+
+    // sunny: star 8, innerRadius 0.8, rounding 0.15 (.kt:68-74)
+    function sunnyShape() {
+        var radii = [];
+        for (var i = 0; i < 16; ++i) radii.push(0.15);
+        return buildShape(starVertices(8, 1.0, 0.8, 0.5, 0.5), radii);
+    }
+
+    // cookie4: customPolygon 2 points, reps = 4 (.kt:77-85)
+    function cookie4Shape() {
+        var repeated = repeatPoints([1.237, 1.236, 0.5, 0.918], [0.258, 0.233], 4, 0.5, 0.5, false);
+        return buildShape(repeated.points, repeated.radii);
+    }
+
+    // oval: circle scaled 1x0.64, rotated -45 (.kt:88-91)
+    function ovalShape() {
+        var radii = [];
+        for (var i = 0; i < 8; ++i) radii.push(1.0);
+        var v = circleVertices(8, 1.0, 0.5, 0.5);
+        v = scaleVertices(v, 0.5, 0.5, 1.0, 0.64);
+        v = rotateVertices(v, 0.5, 0.5, -Math.PI / 4);
+        return buildShape(v, radii);
+    }
+
+    // Compute the 7 official shape outlines once (point arrays, not function refs)
     function initShapes() {
-        var N = 160;
-        loaderRoot.shapes = [
-            samplePolarShape(circleFn(), N),
-            samplePolarShape(lobeFn(8, 0.14), N),
-            samplePolarShape(roundedPolygonFn(4, 0.36), N),
-            samplePolarShape(lobeFn(5, 0.22), N),
-            samplePolarShape(roundedPolygonFn(6, 0.32), N),
-            samplePolarShape(lobeFn(12, 0.11), N),
-            samplePolarShape(circleFn(), N)
+        shapes = [
+            { "name": "SoftBurst", "points": softBurstShape() },
+            { "name": "Cookie9",   "points": cookie9Shape() },
+            { "name": "Pentagon",  "points": pentagonShape() },
+            { "name": "Pill",      "points": pillShape() },
+            { "name": "Sunny",     "points": sunnyShape() },
+            { "name": "Cookie4",   "points": cookie4Shape() },
+            { "name": "Oval",      "points": ovalShape() }
         ];
     }
 
-    // Reference lerpShapes (flat arrays)
-    function lerpShapes(a, b, t) {
-        var out = new Array(a.length);
-        for (var i = 0; i < a.length; i += 2) {
-            out[i] = a[i] + (b[i] - a[i]) * t;
-            out[i + 1] = a[i + 1] + (b[i + 1] - a[i + 1]) * t;
-        }
-        return out;
+    function updateMorphGeometry() {
+        if (!canvas || shapes.length < 7) return;
+        var p = loaderRoot.morphProgress % 7.0;
+        if (p < 0) p += 7.0;
+        var idxFrom = Math.floor(p);
+        var idxTo = (idxFrom + 1) % 7;
+        var rawFrac = p - idxFrom;
+
+        // Smooth cubic step interpolation between adjacent shapes
+        var t = rawFrac * rawFrac * (3.0 - 2.0 * rawFrac);
+
+        var sFrom = shapes[idxFrom];
+        var sTo = shapes[idxTo];
+
+        // Interpolate arc-length-resampled point sets
+        var resampled = resampleClosedPolyline(interpolatePoints(sFrom.points, sTo.points, t), 144);
+        canvas.points = resampled;
+        canvas.requestPaint();
     }
 
-    // Reference drawPolygon: rotate and scale each vertex, then fill
-    function drawPolygon(ctx, pts, cx, cy, radius, rotation) {
-        var cosR = Math.cos(rotation);
-        var sinR = Math.sin(rotation);
-        ctx.beginPath();
-        for (var i = 0; i < pts.length; i += 2) {
-            var vx = pts[i];
-            var vy = pts[i + 1];
-            var rx = vx * cosR - vy * sinR;
-            var ry = vx * sinR + vy * cosR;
-            var x = cx + rx * radius;
-            var y = cy + ry * radius;
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
+    // Interpolate between two point arrays
+    function interpolatePoints(p1, p2, t) {
+        var result = [];
+        var n = Math.min(p1.length, p2.length);
+        for (var i = 0; i < n; i += 2) {
+            result.push((1.0 - t) * p1[i] + t * p2[i],
+                        (1.0 - t) * p1[i + 1] + t * p2[i + 1]);
         }
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    function renderFrame(ctx, w, h) {
-        if (loaderRoot.shapes.length === 0) return;
-        var elapsedSec = loaderRoot.elapsed;
-        var totalSteps = loaderRoot.shapes.length;
-        var stepFloat = elapsedSec / loaderRoot.stepDuration;
-        var stepIndex = Math.floor(stepFloat);
-        var stepTime = elapsedSec - stepIndex * loaderRoot.stepDuration;
-
-        var idxA = stepIndex % totalSteps;
-        var idxB = (stepIndex + 1) % totalSteps;
-
-        // Spring t may overshoot above 1.0 and settle back
-        var t = loaderRoot.springStep(stepTime, 200.0, 0.6);
-        var morphed = loaderRoot.lerpShapes(loaderRoot.shapes[idxA], loaderRoot.shapes[idxB], t);
-
-        // Continuous base rotation plus a 90-degree spring kick per shape change
-        var rotSpring = loaderRoot.springStep(stepTime, 180.0, 0.65);
-        var rotation = elapsedSec * loaderRoot.baseSpinSpeed + (stepIndex + rotSpring) * loaderRoot.rotPerStep;
-
-        var cx = w / 2;
-        var cy = h / 2;
-
-        ctx.clearRect(0, 0, w, h);
-
-        // Contained style: filled circular background container behind the shape
-        ctx.fillStyle = loaderRoot.containerColor;
-        ctx.beginPath();
-        ctx.arc(cx, cy, Math.min(w, h) * 0.45, 0, loaderRoot.TAU);
-        ctx.fill();
-
-        ctx.fillStyle = loaderRoot.color;
-        loaderRoot.drawPolygon(ctx, morphed, cx, cy, Math.min(w, h) * 0.26, rotation);
+        return result;
     }
 
     Canvas {
@@ -184,9 +379,38 @@ Item {
         antialiasing: true
         smooth: true
         renderTarget: Canvas.Image
+        rotation: loaderRoot.pulseAngle + loaderRoot.slowRotation
+
+        property var points: []
+
+        Component.onCompleted: {
+            requestPaint();
+        }
 
         onPaint: {
-            loaderRoot.renderFrame(getContext("2d"), width, height);
+            var ctx = getContext("2d");
+            ctx.clearRect(0, 0, width, height);
+
+            var cx = width / 2.0;
+            var cy = height / 2.0;
+            var R = Math.min(cx, cy) - 1.5;
+
+            ctx.beginPath();
+            // Draw the resampled polygon from interpolated point set
+            var points = canvas.points;
+            if (points && points.length > 0) {
+                var firstX = cx + points[0] * R;
+                var firstY = cy + points[1] * R;
+                ctx.moveTo(firstX, firstY);
+                for (var i = 2; i < points.length; i += 2) {
+                    var x = cx + points[i] * R;
+                    var y = cy + points[i + 1] * R;
+                    ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.fillStyle = loaderRoot.color;
+                ctx.fill();
+            }
         }
     }
 }
