@@ -17,6 +17,7 @@ Item {
 
     signal navigateTab(string tabId)
     property string searchFilter: ""
+    property bool compactWidth: width < 720
 
     function saveStateSnapshot() {
         return {
@@ -239,23 +240,18 @@ Item {
                     spacing: 8
 
                     Repeater {
-                        model: [
-                            "#39C5BB", "#6750A4", "#00639B", "#9C4146",
-                            "#4C662B", "#825500", "#7D5260", "#006874",
-                            "#DE3730", "#F59E0B", "#10B981", "#3B82F6",
-                            "#8B5CF6", "#EC4899", "#64748B", "#78716C"
-                        ]
+                        model: Theme.seedColorCount
 
                         Rectangle {
                             width: 26
                             height: 26
                             radius: 13
-                            color: modelData
+                            color: Theme.seedColorAt(modelData)
                             scale: popSwMouse.pressed ? 0.90 : (popSwMouse.containsMouse ? 1.15 : (isSelected ? 1.08 : 1.0))
                             border.width: isSelected ? 2 : 1
-                            border.color: isSelected ? Theme.textPrimary : "#30000000"
+                            border.color: isSelected ? Theme.textPrimary : Theme.outlineVariant
 
-                            readonly property bool isSelected: ConfigManager.seedColor.toLowerCase() === modelData.toLowerCase()
+                            readonly property bool isSelected: ConfigManager.seedColor.toLowerCase() === Theme.seedColorAt(modelData).toLowerCase()
 
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
@@ -265,7 +261,7 @@ Item {
                                 width: 11
                                 height: 11
                                 source: "qrc:/assets/icons/check.svg"
-                                color: "#FFFFFF"
+                                color: Theme.colorOnPrimary
                             }
 
                             MouseArea {
@@ -274,8 +270,8 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    ConfigManager.setSeedColor(modelData);
-                                    hexInput.text = modelData;
+                                    ConfigManager.setSeedColor(Theme.seedColorAt(modelData));
+                                    hexInput.text = Theme.seedColorAt(modelData);
                                 }
                             }
                         }
@@ -301,13 +297,13 @@ Item {
                         radius: 7
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0.00; color: "#FF0000" }
-                            GradientStop { position: 0.17; color: "#FFFF00" }
-                            GradientStop { position: 0.33; color: "#00FF00" }
-                            GradientStop { position: 0.50; color: "#00FFFF" }
-                            GradientStop { position: 0.67; color: "#0000FF" }
-                            GradientStop { position: 0.83; color: "#FF00FF" }
-                            GradientStop { position: 1.00; color: "#FF0000" }
+                            GradientStop { position: 0.00; color: Theme.hueSpectrum[0] }
+                            GradientStop { position: 0.17; color: Theme.hueSpectrum[1] }
+                            GradientStop { position: 0.33; color: Theme.hueSpectrum[2] }
+                            GradientStop { position: 0.50; color: Theme.hueSpectrum[3] }
+                            GradientStop { position: 0.67; color: Theme.hueSpectrum[4] }
+                            GradientStop { position: 0.83; color: Theme.hueSpectrum[5] }
+                            GradientStop { position: 1.00; color: Theme.hueSpectrum[6] }
                         }
 
                         Rectangle {
@@ -316,9 +312,9 @@ Item {
                             height: 18
                             radius: 5
                             anchors.verticalCenter: parent.verticalCenter
-                            color: "#FFFFFF"
+                            color: Theme.surfaceContainerLowest
                             border.width: 1.5
-                            border.color: "#303030"
+                            border.color: Theme.outline
                             x: Math.max(0, Math.min(popHueBar.width - width, (settingsRoot.currentHue / 360.0) * (popHueBar.width - width)))
                         }
 
@@ -373,7 +369,7 @@ Item {
                             font.family: "monospace"
                             font.bold: true
                             color: Theme.textPrimary
-                            placeholderText: "#39C5BB"
+                            placeholderText: qsTr("Seed color")
                             background: null
                             selectByMouse: true
                             onTextEdited: {
@@ -426,8 +422,8 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                ConfigManager.setSeedColor("#39C5BB");
-                                hexInput.text = "#39C5BB";
+                                ConfigManager.setSeedColor(Theme.fallbackSeedColor);
+                                hexInput.text = Theme.fallbackSeedColor;
                             }
                         }
                     }
@@ -479,12 +475,10 @@ Item {
             id: mainCol
             objectName: "settingsMainCol"
             anchors.top: parent.top
-            anchors.topMargin: 64
-            anchors.left: parent.left
-            anchors.leftMargin: 32
-            anchors.right: parent.right
-            anchors.rightMargin: 32
-            spacing: 24
+            anchors.topMargin: settingsRoot.compactWidth ? 56 : 64
+            width: Math.max(0, Math.min(settingsScroll.availableWidth - (settingsRoot.compactWidth ? 32 : 64), 960))
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: settingsRoot.compactWidth ? 16 : 24
 
             // ================================================================
             // 1. Top Header: Title + Subtitle
@@ -495,7 +489,7 @@ Item {
 
                 Text {
                     text: qsTr("Settings")
-                    font.pixelSize: 28
+                    font.pixelSize: settingsRoot.compactWidth ? 24 : 28
                     font.bold: true
                     color: Theme.textPrimary
                 }
@@ -586,14 +580,10 @@ Item {
             // ================================================================
             // 3. Profile Card (User Profile)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["profile", "user", "avatar", "nickname", "用户", "画像", "个人", "头像", "昵称"])
                 Layout.fillWidth: true
                 implicitHeight: profileCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: profileCol
@@ -649,7 +639,7 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 32
-                                color: Qt.rgba(0, 0, 0, 0.5)
+                                color: Theme.scrim
                                 opacity: avatarMouse.containsMouse ? 1.0 : 0.0
                                 Behavior on opacity { NumberAnimation { duration: 150 } }
 
@@ -658,7 +648,7 @@ Item {
                                     width: 20
                                     height: 20
                                     source: "qrc:/assets/icons/camera.svg"
-                                    color: "#FFFFFF"
+                                    color: Theme.colorOnPrimary
                                 }
                             }
 
@@ -722,7 +712,7 @@ Item {
                                         implicitWidth: 60
                                         implicitHeight: 36
                                         radius: 10
-                                        color: nickSaveMouse.pressed ? Qt.darker(Theme.primary, 1.1) : (nickSaveMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                                        color: Theme.primary
                                         scale: nickSaveMouse.pressed ? 0.92 : 1.0
 
                                         Behavior on scale {
@@ -812,14 +802,10 @@ Item {
             // ================================================================
             // 4. Appearance & Themes Card (Appearance & Personalization)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["appearance", "theme", "dark", "light", "seed", "color", "lyrics", "sidebar", "rail", "外观", "显示", "主题", "深色", "浅色", "种子色", "颜色", "歌词", "侧边栏"])
                 Layout.fillWidth: true
                 implicitHeight: appearCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: appearCol
@@ -907,24 +893,15 @@ Item {
                             spacing: 10
 
                             Repeater {
-                                model: [
-                                    { hex: "#39C5BB", name: "Miku Teal" },
-                                    { hex: "#6750A4", name: "M3 Purple" },
-                                    { hex: "#00639B", name: "Ocean Blue" },
-                                    { hex: "#9C4146", name: "Crimson Red" },
-                                    { hex: "#4C662B", name: "Forest Green" },
-                                    { hex: "#825500", name: "Amber Gold" },
-                                    { hex: "#7D5260", name: "Dusty Rose" },
-                                    { hex: "#006874", name: "Deep Cyan" }
-                                ]
+                                model: 8
 
                                 Rectangle {
                                     id: seedDot
-                                    readonly property bool isSelected: ConfigManager.seedColor.toLowerCase() === modelData.hex.toLowerCase()
+                                    readonly property bool isSelected: ConfigManager.seedColor.toLowerCase() === Theme.seedColorAt(modelData).toLowerCase()
                                     width: 32
                                     height: 32
                                     radius: 16
-                                    color: modelData.hex
+                                    color: Theme.seedColorAt(modelData)
                                     border.width: isSelected ? 2 : 0
                                     border.color: Theme.textPrimary
                                     scale: isSelected ? 1.15 : (dotMouse.containsMouse ? 1.08 : 1.0)
@@ -943,7 +920,7 @@ Item {
                                         width: 14
                                         height: 14
                                         source: "qrc:/assets/icons/check.svg"
-                                        color: "#FFFFFF"
+                                        color: Theme.colorOnPrimary
                                     }
 
                                     MouseArea {
@@ -952,7 +929,7 @@ Item {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            ConfigManager.setSeedColor(modelData.hex);
+                                            ConfigManager.setSeedColor(Theme.seedColorAt(modelData));
                                         }
                                     }
                                 }
@@ -1160,7 +1137,7 @@ Item {
                                 implicitWidth: 54
                                 implicitHeight: 34
                                 radius: 10
-                                color: fontSaveMouse.pressed ? Qt.darker(Theme.primary, 1.1) : (fontSaveMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                                color: Theme.primary
                                 scale: fontSaveMouse.pressed ? 0.92 : 1.0
 
                                 Behavior on scale {
@@ -1263,14 +1240,10 @@ Item {
             // ================================================================
             // 5. Audio Engine & DSP Card (Audio Engine & Hardware Output)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["audio", "engine", "wasapi", "output", "resampler", "replaygain", "cue", "tray", "音频", "引擎", "输出", "重采样", "回放增益", "托盘"])
                 Layout.fillWidth: true
                 implicitHeight: audioEngineCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: audioEngineCol
@@ -1468,14 +1441,10 @@ Item {
             // ================================================================
             // 6. Music Library & Folders Card (Local Library & Metadata)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["library", "folder", "scan", "artist", "separator", "曲库", "文件夹", "扫描", "歌手", "分隔符"])
                 Layout.fillWidth: true
                 implicitHeight: libCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: libCol
@@ -1656,14 +1625,14 @@ Item {
                                         width: 24
                                         height: 24
                                         radius: 12
-                                        color: delMouse.containsMouse ? Qt.rgba(1, 0, 0, 0.2) : "transparent"
+                                        color: delMouse.containsMouse ? Theme.errorContainer : Theme.transparent
 
                                         SvgIcon {
                                             anchors.centerIn: parent
                                             width: 12
                                             height: 12
                                             source: "qrc:/assets/icons/trash.svg"
-                                            color: delMouse.containsMouse ? "#FF6B6B" : Theme.textMuted
+                                            color: delMouse.containsMouse ? Theme.error : Theme.textMuted
                                         }
 
                                         MouseArea {
@@ -1751,7 +1720,7 @@ Item {
                                 implicitWidth: 54
                                 implicitHeight: 34
                                 radius: 10
-                                color: sepSaveMouse.pressed ? Qt.darker(Theme.primary, 1.1) : (sepSaveMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                                color: Theme.primary
                                 scale: sepSaveMouse.pressed ? 0.92 : 1.0
 
                                 Behavior on scale {
@@ -1789,14 +1758,10 @@ Item {
             // ================================================================
             // 7. General & Language Card (General & Language)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["language", "general", "locale", "chinese", "english", "japanese", "语言", "常规", "中文"])
                 Layout.fillWidth: true
                 implicitHeight: genCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: genCol
@@ -1861,14 +1826,10 @@ Item {
             // ================================================================
             // 8. About Card (About 0rhxPlayer)
             // ================================================================
-            Rectangle {
+            M3SettingsCard {
                 visible: settingsScroll.matchesSearch(["about", "version", "github", "developer", "license", "关于", "版本", "开发", "协议"])
                 Layout.fillWidth: true
                 implicitHeight: aboutCol.implicitHeight + 36
-                radius: 16
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.borderSubtle
 
                 ColumnLayout {
                     id: aboutCol
@@ -1937,7 +1898,7 @@ Item {
                                 }
                             }
                             Text {
-                                text: qsTr("Lightweight, minimalist, audiophile-grade native local music player")
+                                text: qsTr("Native local music player")
                                 font.pixelSize: 11
                                 color: Theme.textMuted
                             }
@@ -2126,7 +2087,7 @@ Item {
                             implicitHeight: 36
                             implicitWidth: thirdPartyNoticesButtonText.implicitWidth + 24
                             radius: 10
-                            color: thirdPartyNoticesButtonMouse.pressed ? Qt.darker(Theme.primary, 1.1) : (thirdPartyNoticesButtonMouse.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                            color: Theme.primary
                             scale: thirdPartyNoticesButtonMouse.pressed ? 0.92 : 1.0
 
                             Behavior on scale {

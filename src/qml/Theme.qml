@@ -6,7 +6,30 @@ QtObject {
     id: theme
 
     // Current seed color and theme mode driven by ConfigManager
-    property string seedColor: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.seedColor) ? ConfigManager.seedColor : "#39C5BB"
+    readonly property string fallbackSeedColor: "#39C5BB"
+    readonly property color transparent: "#00000000"
+    readonly property int shapeExtraSmall: 4
+    readonly property int shapeSmall: 8
+    readonly property int shapeMedium: 12
+    readonly property int shapeLarge: 16
+    readonly property int shapeExtraLarge: 28
+    readonly property var seedColors: [
+        "#39C5BB", "#6750A4", "#00639B", "#9C4146",
+        "#4C662B", "#825500", "#7D5260", "#006874",
+        "#DE3730", "#F59E0B", "#10B981", "#3B82F6",
+        "#8B5CF6", "#EC4899", "#64748B", "#78716C"
+    ]
+    readonly property int seedColorCount: 16
+    readonly property var hueSpectrum: [
+        "#FF0000", "#FFFF00", "#00FF00", "#00FFFF",
+        "#0000FF", "#FF00FF", "#FF0000"
+    ]
+
+    function seedColorAt(index) {
+        return seedColors[index];
+    }
+
+    property string seedColor: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.seedColor) ? ConfigManager.seedColor : fallbackSeedColor
     property string themeMode: (typeof ConfigManager !== "undefined" && ConfigManager && ConfigManager.themeMode) ? ConfigManager.themeMode : "dark"
     readonly property bool isDark: themeMode === "light" ? false : true
 
