@@ -207,7 +207,7 @@ int main(int argc, char *argv[])
     app.setApplicationName("0rhxPlayer");
     app.setOrganizationName("");
     app.setOrganizationDomain("");
-    app.setApplicationVersion("1.2.3");
+    app.setApplicationVersion(QStringLiteral(RHX_APP_VERSION));
     app.setWindowIcon(QIcon(":/assets/icons/icon.svg"));
     BootProfiler::instance().mark("QApplication Construction");
 
@@ -2805,9 +2805,10 @@ int main(int argc, char *argv[])
                 }
             }
 
-            // Phase 10 / 12 Automated Assertions: Application Version 1.2.3
-            if (QCoreApplication::applicationVersion() != "1.2.3") {
-                qWarning() << "[Test-Phase10] Application version is not 1.2.3! Current:" << QCoreApplication::applicationVersion();
+            // Phase 10 / 12 Automated Assertions: Application Version
+            if (QCoreApplication::applicationVersion() != QStringLiteral(RHX_APP_VERSION)) {
+                qWarning() << "[Test-Phase10] Application version does not match the project version. Current:"
+                           << QCoreApplication::applicationVersion();
                 pass = false;
             } else {
                 qInfo() << "[Test-Phase10] Application version verified:" << QCoreApplication::applicationVersion();
@@ -3091,7 +3092,7 @@ int main(int argc, char *argv[])
 
             // 5. Phase 17: Full Host API Surface & Event Bus Verification
             qInfo() << "[Test-Plugin] Verifying Phase 17 Host APIs...";
-            if (mgr->getAppVersion() != "1.2.3") {
+            if (mgr->getAppVersion() != QCoreApplication::applicationVersion()) {
                 qWarning() << "[Test-Plugin] getAppVersion mismatch:" << mgr->getAppVersion();
                 pass = false;
             }

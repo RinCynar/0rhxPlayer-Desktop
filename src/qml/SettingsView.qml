@@ -5,6 +5,7 @@ import rhx.config 1.0
 import rhx.theme 1.0
 import rhx.library 1.0
 import rhx.audio 1.0
+import rhx.plugin 1.0
 import rhx.ui 1.0
 import rhx.i18n 1.0
 import "components"
@@ -1928,7 +1929,7 @@ Item {
                                     color: Theme.primaryContainer
                                     Text {
                                         anchors.centerIn: parent
-                                        text: "v1.2.3"
+                                        text: qsTr("v%1").arg(PluginManager.getAppVersion())
                                         font.pixelSize: 10
                                         font.bold: true
                                         color: Theme.colorOnPrimaryContainer

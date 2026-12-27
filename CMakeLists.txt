@@ -69,6 +69,10 @@ set_target_properties(0rhxPlayer PROPERTIES
     OUTPUT_NAME "0rhxPlayer"
 )
 
+target_compile_definitions(0rhxPlayer PRIVATE
+    RHX_APP_VERSION="${PROJECT_VERSION}"
+)
+
 if(UNIX AND NOT APPLE)
     set_target_properties(0rhxPlayer PROPERTIES
         BUILD_RPATH "\$ORIGIN:\$ORIGIN/lib:\$ORIGIN/../lib"
